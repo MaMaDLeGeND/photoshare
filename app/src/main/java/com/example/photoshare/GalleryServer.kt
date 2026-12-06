@@ -9,6 +9,7 @@ import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -34,14 +35,15 @@ class GalleryServer(private val context: Context) {
                         call.respondText(html, ContentType.Text.Html)
                     }
 
-                    // اطلاعات آلبوم (فعلاً آزمایشی)
+                    // اطلاعات آلبوم
                     get("/api/album/{token}") {
+                        val token = call.parameters["token"] ?: "demo"
                         val photos = JSONArray()
-                        for (i in 1..12) {
+                        for (id in AlbumStore.listIds(this@GalleryServer.context, token)) {
                             photos.put(
                                 JSONObject()
-                                    .put("id", i.toString())
-                                    .put("url", "/thumb/demo/$i")
+                                    .put("id", id)
+                                    .put("url", "/thumb/$token/$id")
                             )
                         }
                         val tiers = JSONObject()
@@ -57,17 +59,16 @@ class GalleryServer(private val context: Context) {
                         call.respondText(album.toString(), ContentType.Application.Json)
                     }
 
-                    // عکس آزمایشی (یک مستطیل رنگی)
+                    // پیش‌نمایش واترمارک‌دار
                     get("/thumb/{token}/{id}") {
-                        val id = call.parameters["id"]?.toIntOrNull() ?: 0
-                        val svg = """
-                            <svg xmlns="http://www.w3.org/2000/svg" width="300" height="400">
-                              <rect width="300" height="400" fill="hsl(${id * 30}, 70%, 50%)"/>
-                              <text x="150" y="215" font-size="60" fill="white"
-                                    text-anchor="middle">$id</text>
-                            </svg>
-                        """.trimIndent()
-                        call.respondText(svg, ContentType("image", "svg+xml"))
+                        val token = call.parameters["token"] ?: ""
+                        val id = call.parameters["id"] ?: ""
+                        val file = AlbumStore.previewFile(this@GalleryServer.context, token, id)
+                        if (file == null) {
+                            call.respond(HttpStatusCode.NotFound)
+                        } else {
+                            call.respondBytes(file.readBytes(), ContentType.Image.JPEG)
+                        }
                     }
 
                     // ثبت انتخاب مشتری
