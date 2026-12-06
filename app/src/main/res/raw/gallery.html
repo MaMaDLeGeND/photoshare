@@ -10,9 +10,9 @@
         .item{position:relative;border-radius:10px;overflow:hidden}
         .item img{width:100%;display:block;aspect-ratio:3/4;object-fit:cover}
         .item.sel{outline:3px solid #2ecc71}
-        .tick{position:absolute;top:8px;left:8px;width:28px;height:28px;border-radius:50%;
+        .tick{position:absolute;top:8px;left:8px;width:36px;height:36px;font-size:20px;border-radius:50%;
               background:#0008;display:flex;align-items:center;justify-content:center}
-        .sel .tick{background:#2ecc71}
+        .sel .tick{background:#2ecc71;color:#000}
         .bar{position:fixed;bottom:0;left:0;right:0;background:#1c1c1e;padding:12px 16px;
              border-top:1px solid #333}
         .row{display:flex;justify-content:space-between;align-items:center;margin:4px 0}
@@ -20,6 +20,25 @@
         .primary{background:#2ecc71;color:#000;width:100%;margin-top:8px}
         .card{direction:ltr;font-size:18px;letter-spacing:1px}
         .hidden{display:none}
+
+        /* نمای بزرگ عکس */
+        #lb{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:100;
+            display:flex;flex-direction:column}
+        #lb.hidden{display:none}
+        .lb-top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+        .lb-top button{background:#333;color:#fff;border-radius:50%;width:40px;height:40px;padding:0;font-size:20px}
+        .lb-stage{flex:1;min-height:0;overflow:hidden;display:flex;align-items:center;
+                  justify-content:center;touch-action:none}
+        .lb-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;
+                      user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+        .nav{position:absolute;top:50%;transform:translateY(-50%);background:#0007;color:#fff;
+             border-radius:50%;width:44px;height:44px;padding:0;font-size:22px}
+        .nav.next{left:8px}
+        .nav.prev{right:8px}
+        .lb-bottom{padding:12px 16px;background:#1c1c1e;display:flex;gap:12px;align-items:center}
+        #lbSel{background:#444;color:#fff;flex:1}
+        #lbSel.on{background:#2ecc71;color:#000}
+        #lbInfo{font-size:14px;white-space:nowrap}
     </style>
 </head>
 <body>
@@ -40,6 +59,21 @@
     </div>
 </div>
 
+<!-- نمای بزرگ -->
+<div id="lb" class="hidden">
+    <div class="lb-top">
+        <span id="lbCount"></span>
+        <button id="lbClose">✕</button>
+    </div>
+    <div class="lb-stage" id="stage"><img id="lbImg" alt=""></div>
+    <button class="nav next" id="lbNext">❮</button>
+    <button class="nav prev" id="lbPrev">❯</button>
+    <div class="lb-bottom">
+        <button id="lbSel"></button>
+        <span id="lbInfo"></span>
+    </div>
+</div>
+
 <script>
     const token = location.pathname.split('/').pop();
     let album, selected = new Set();
@@ -55,21 +89,133 @@
       return p;
     }
 
+    const lb = document.getElementById('lb');
+    const lbImg = document.getElementById('lbImg');
+    const stage = document.getElementById('stage');
+    let idx = 0, scale = 1, tx = 0, ty = 0;
+
     function render(){
       document.getElementById('count').textContent = fa(selected.size);
       document.getElementById('price').textContent = fa(priceFor(selected.size));
       document.querySelectorAll('.item').forEach(el =>
         el.classList.toggle('sel', selected.has(el.dataset.id)));
+      if(!lb.classList.contains('hidden')) updateLbSel();
     }
 
+    function toggle(id){
+      selected.has(id) ? selected.delete(id) : selected.add(id);
+      render();
+    }
+
+    /* ---------- نمای بزرگ ---------- */
+    function applyT(){ lbImg.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; }
+    function resetT(){ scale = 1; tx = 0; ty = 0; applyT(); }
+
+    function updateLbSel(){
+      const p = album.photos[idx];
+      const on = selected.has(p.id);
+      const b = document.getElementById('lbSel');
+      b.textContent = on ? '✓ انتخاب شد (برای حذف لمس کنید)' : 'انتخاب این عکس';
+      b.classList.toggle('on', on);
+      document.getElementById('lbInfo').textContent =
+        fa(selected.size) + ' عکس · ' + fa(priceFor(selected.size)) + ' تومان';
+    }
+
+    function showImg(){
+      const p = album.photos[idx];
+      lbImg.src = p.url;
+      resetT();
+      document.getElementById('lbCount').textContent =
+        fa(idx + 1) + ' / ' + fa(album.photos.length);
+      updateLbSel();
+    }
+
+    function openLB(i){
+      idx = i;
+      lb.classList.remove('hidden');
+      history.pushState({lb:1}, '');
+      showImg();
+    }
+    function closeLB(){
+      if(!lb.classList.contains('hidden')) history.back();
+    }
+    window.addEventListener('popstate', ()=>{ lb.classList.add('hidden'); });
+
+    function go(d){
+      const n = album.photos.length;
+      idx = (idx + d + n) % n;
+      showImg();
+    }
+
+    document.getElementById('lbClose').onclick = closeLB;
+    document.getElementById('lbNext').onclick = ()=>go(1);
+    document.getElementById('lbPrev').onclick = ()=>go(-1);
+    document.getElementById('lbSel').onclick = ()=>toggle(album.photos[idx].id);
+    document.addEventListener('keydown', e=>{
+      if(lb.classList.contains('hidden')) return;
+      if(e.key === 'ArrowLeft') go(1);
+      if(e.key === 'ArrowRight') go(-1);
+      if(e.key === 'Escape') closeLB();
+    });
+
+    /* لمس: زوم با دو انگشت، جابه‌جایی، کشیدن برای عکس بعدی، دو بار لمس */
+    let t0 = null, startDist = 0, startScale = 1, lastTap = 0;
+    const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+    stage.addEventListener('touchstart', e=>{
+      if(e.touches.length === 2){
+        startDist = dist(e.touches[0], e.touches[1]);
+        startScale = scale;
+        t0 = null;
+      } else if(e.touches.length === 1){
+        t0 = {x:e.touches[0].clientX, y:e.touches[0].clientY, tx:tx, ty:ty, moved:false};
+      }
+    }, {passive:true});
+
+    stage.addEventListener('touchmove', e=>{
+      e.preventDefault();
+      if(e.touches.length === 2){
+        scale = Math.min(5, Math.max(1, startScale * dist(e.touches[0], e.touches[1]) / startDist));
+        if(scale === 1){ tx = 0; ty = 0; }
+        applyT();
+      } else if(e.touches.length === 1 && t0){
+        const dx = e.touches[0].clientX - t0.x;
+        const dy = e.touches[0].clientY - t0.y;
+        if(Math.abs(dx) > 8 || Math.abs(dy) > 8) t0.moved = true;
+        if(scale > 1){ tx = t0.tx + dx; ty = t0.ty + dy; applyT(); }
+      }
+    }, {passive:false});
+
+    stage.addEventListener('touchend', e=>{
+      if(!t0) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - t0.x;
+      const dy = t.clientY - t0.y;
+      if(scale === 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5){
+        go(dx > 0 ? 1 : -1);
+      } else if(!t0.moved){
+        const now = Date.now();
+        if(now - lastTap < 300){
+          if(scale > 1){ resetT(); } else { scale = 2.5; applyT(); }
+          lastTap = 0;
+        } else {
+          lastTap = now;
+        }
+      }
+      t0 = null;
+    });
+
+    /* ---------- بارگذاری آلبوم ---------- */
     async function load(){
       album = await (await fetch('/api/album/'+token)).json();
       const grid = document.getElementById('grid');
-      album.photos.forEach(p=>{
+      album.photos.forEach((p, i)=>{
         const d = document.createElement('div');
-        d.className='item'; d.dataset.id=p.id;
+        d.className = 'item';
+        d.dataset.id = p.id;
         d.innerHTML = `<img src="${p.url}" loading="lazy"><div class="tick">✓</div>`;
-        d.onclick = ()=>{ selected.has(p.id)?selected.delete(p.id):selected.add(p.id); render(); };
+        d.querySelector('img').onclick = ()=>openLB(i);
+        d.querySelector('.tick').onclick = (e)=>{ e.stopPropagation(); toggle(p.id); };
         grid.appendChild(d);
       });
       document.getElementById('card').textContent = album.cardNumber;
