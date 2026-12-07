@@ -154,4 +154,19 @@ object AlbumStore {
         File(albumDir(context, token), "selection.json").delete()
         File(albumDir(context, token), "paid.flag").delete()
     }
+
+    // پاک کردن کامل یک آلبوم (اصلی‌ها، پیش‌نمایش‌ها، انتخاب و پرداخت)
+    fun deleteAlbum(context: Context, token: String) {
+        val t = safe(token)
+        if (t.isEmpty()) return
+        File(context.filesDir, "albums/$t").deleteRecursively()
+    }
+
+    // پاک کردن همهٔ آلبوم‌های قدیمی به‌جز آلبوم فعلی
+    fun deleteAllExcept(context: Context, keepToken: String) {
+        val keep = safe(keepToken)
+        File(context.filesDir, "albums").listFiles()?.forEach {
+            if (it.name != keep) it.deleteRecursively()
+        }
+    }
 }

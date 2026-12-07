@@ -24,10 +24,9 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     // این دو مقدار را با نام و رمز هات‌اسپات گوشی خودت عوض کن
-    private val wifiName = "Saeido"
-    private val wifiPassword = "pascal12"
+    private val wifiName = "Amir1ax"
+    private val wifiPassword = "amirezaak1234"
 
-    private val albumToken = "demo"
     private val pickPhotos = 1001
 
     private var server: GalleryServer? = null
@@ -49,8 +48,11 @@ class MainActivity : Activity() {
         }
     }
 
+    // توکن مشتری فعلی
+    private fun token(): String = AppSettings.currentToken(this)
+
     private fun refreshPhotoCount() {
-        photoInfo.text = "تعداد عکس‌های آلبوم: ${AlbumStore.listIds(this, albumToken).size}"
+        photoInfo.text = "تعداد عکس‌های آلبوم: ${AlbumStore.listIds(this, token()).size}"
     }
 
     private fun decodeThumb(file: File): Bitmap? {
@@ -60,9 +62,10 @@ class MainActivity : Activity() {
 
     // نمایش انتخاب مشتری روی گوشی عکاس
     private fun refreshSelection() {
-        val ids = AlbumStore.loadSelection(this, albumToken)
-        val paid = AlbumStore.isPaid(this, albumToken)
-        val key = ids.joinToString(",") + "|" + paid
+        val t = token()
+        val ids = AlbumStore.loadSelection(this, t)
+        val paid = AlbumStore.isPaid(this, t)
+        val key = t + "|" + ids.joinToString(",") + "|" + paid
         if (key == lastSelectionKey) return
         lastSelectionKey = key
 
@@ -84,7 +87,7 @@ class MainActivity : Activity() {
         resetButton.visibility = View.VISIBLE
 
         for (id in ids) {
-            val file = AlbumStore.previewFile(this, albumToken, id) ?: continue
+            val file = AlbumStore.previewFile(this, t, id) ?: continue
             val bmp = decodeThumb(file) ?: continue
             val iv = ImageView(this)
             iv.setImageBitmap(bmp)
@@ -116,6 +119,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
+        val newCustomerButton = Button(this).apply {
+            text = "🆕 مشتری جدید (پاک کردن آلبوم قبلی)"
+        }
         val pickButton = Button(this).apply { text = "افزودن عکس به آلبوم" }
         val startButton = Button(this).apply { text = "روشن کردن سرور" }
 
@@ -187,7 +193,7 @@ class MainActivity : Activity() {
                 if (ip == null) {
                     caption.text = "آدرس پیدا نشد. اول هات‌اسپات را روشن کن."
                 } else {
-                    albumUrl = "http://$ip:8080/a/$albumToken"
+                    albumUrl = "http://$ip:8080/a/${token()}"
                     showingWifi = true
                     showCurrent()
                     switchButton.visibility = View.VISIBLE
@@ -209,12 +215,40 @@ class MainActivity : Activity() {
             showCurrent()
         }
 
+        newCustomerButton.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("مشتری جدید")
+                .setMessage(
+                    "همهٔ عکس‌های این مشتری از برنامه پاک می‌شود و مشتری قبلی " +
+                            "دیگر به آلبوم دسترسی ندارد. (عکس‌های گالری گوشی دست‌نخورده می‌مانند.)\n\n" +
+                            "مطمئن شو مشتری قبلی عکس‌هایش را ذخیره کرده است."
+                )
+                .setPositiveButton("بله، مشتری جدید") { _, _ ->
+                    val old = token()
+                    AppSettings.startNewToken(this)
+                    Thread { AlbumStore.deleteAlbum(applicationContext, old) }.start()
+                    lastSelectionKey = "reset"
+                    if (server != null) {
+                        val ip = getLocalIp()
+                        if (ip != null) {
+                            albumUrl = "http://$ip:8080/a/${token()}"
+                            showingWifi = true
+                            showCurrent()
+                        }
+                    }
+                    refreshPhotoCount()
+                    refreshSelection()
+                }
+                .setNegativeButton("انصراف", null)
+                .show()
+        }
+
         confirmButton.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("تأیید پرداخت")
                 .setMessage("پول دریافت شده است؟ با تأیید، عکس‌های اصلی برای مشتری باز می‌شود.")
                 .setPositiveButton("بله، ارسال کن") { _, _ ->
-                    AlbumStore.setPaid(this, albumToken, true)
+                    AlbumStore.setPaid(this, token(), true)
                     refreshSelection()
                 }
                 .setNegativeButton("انصراف", null)
@@ -226,7 +260,7 @@ class MainActivity : Activity() {
                 .setTitle("پاک کردن")
                 .setMessage("انتخاب مشتری و وضعیت پرداخت پاک شود؟ (عکس‌های آلبوم می‌مانند)")
                 .setPositiveButton("بله، پاک کن") { _, _ ->
-                    AlbumStore.resetSelection(this, albumToken)
+                    AlbumStore.resetSelection(this, token())
                     refreshSelection()
                 }
                 .setNegativeButton("انصراف", null)
@@ -235,6 +269,7 @@ class MainActivity : Activity() {
 
         layout.addView(title)
         layout.addView(photoInfo)
+        layout.addView(newCustomerButton)
         layout.addView(pickButton)
         layout.addView(startButton)
         layout.addView(qr)
@@ -249,6 +284,14 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(layout)
         setContentView(scroll)
+
+        // پاک کردن آلبوم‌های قدیمی که دیگر استفاده نمی‌شوند
+        Thread {
+            AlbumStore.deleteAllExcept(
+                applicationContext,
+                AppSettings.currentToken(applicationContext)
+            )
+        }.start()
 
         refreshPhotoCount()
     }
@@ -276,11 +319,12 @@ class MainActivity : Activity() {
             data.data?.let { uris.add(it) }
         }
 
+        val t = token()
         photoInfo.text = "در حال پردازش ${uris.size} عکس..."
         Thread {
             uris.forEachIndexed { i, uri ->
                 try {
-                    AlbumStore.importPhoto(applicationContext, uri, albumToken, i)
+                    AlbumStore.importPhoto(applicationContext, uri, t, i)
                 } catch (e: Exception) {
                     Log.e("PhotoShare", "import failed", e)
                 }

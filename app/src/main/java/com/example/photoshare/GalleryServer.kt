@@ -28,6 +28,19 @@ class GalleryServer(private val appContext: Context) {
 
     private var engine: ApplicationEngine? = null
 
+    private val endedPage = """
+        <html dir="rtl"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body style="font-family:sans-serif;text-align:center;padding:48px">
+        <h2>این جلسه پایان یافته است</h2>
+        <p>برای دیدن عکس‌ها از عکاس QR جدید بخواهید.</p>
+        </body></html>
+    """.trimIndent()
+
+    // فقط توکن مشتری فعلی معتبر است؛ بقیه (مشتری‌های قبلی یا حدسی) رد می‌شوند
+    private fun validToken(token: String): Boolean =
+        token.isNotEmpty() && token == AppSettings.currentToken(appContext)
+
     fun start() {
         Thread {
             engine = embeddedServer(CIO, port = 8080, host = "0.0.0.0") {
@@ -35,6 +48,11 @@ class GalleryServer(private val appContext: Context) {
 
                     // صفحهٔ گالری
                     get("/a/{token}") {
+                        val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respondText(endedPage, ContentType.Text.Html, HttpStatusCode.NotFound)
+                            return@get
+                        }
                         val html = appContext.resources.openRawResource(R.raw.gallery)
                             .bufferedReader().readText()
                         call.respondText(html, ContentType.Text.Html)
@@ -42,7 +60,11 @@ class GalleryServer(private val appContext: Context) {
 
                     // اطلاعات آلبوم
                     get("/api/album/{token}") {
-                        val token = call.parameters["token"] ?: "demo"
+                        val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
                         val photos = JSONArray()
                         for (id in AlbumStore.listIds(appContext, token)) {
                             photos.put(
@@ -67,7 +89,11 @@ class GalleryServer(private val appContext: Context) {
 
                     // وضعیت سبک (صفحهٔ مشتری مرتب این را چک می‌کند)
                     get("/api/album/{token}/status") {
-                        val token = call.parameters["token"] ?: "demo"
+                        val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
                         val s = JSONObject().put("paid", AlbumStore.isPaid(appContext, token))
                         call.respondText(s.toString(), ContentType.Application.Json)
                     }
@@ -76,6 +102,10 @@ class GalleryServer(private val appContext: Context) {
                     get("/thumb/{token}/{id}") {
                         val token = call.parameters["token"] ?: ""
                         val id = call.parameters["id"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
                         val file = AlbumStore.previewFile(appContext, token, id)
                         if (file == null) {
                             call.respond(HttpStatusCode.NotFound)
@@ -86,7 +116,11 @@ class GalleryServer(private val appContext: Context) {
 
                     // ثبت انتخاب مشتری
                     post("/api/album/{token}/select") {
-                        val token = call.parameters["token"] ?: "demo"
+                        val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@post
+                        }
                         if (AlbumStore.isPaid(appContext, token)) {
                             call.respond(HttpStatusCode.Conflict)
                             return@post
@@ -108,6 +142,10 @@ class GalleryServer(private val appContext: Context) {
                     get("/original/{token}/{id}") {
                         val token = call.parameters["token"] ?: ""
                         val id = call.parameters["id"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
                         if (!AlbumStore.isPaid(appContext, token) ||
                             id !in AlbumStore.loadSelection(appContext, token)
                         ) {
@@ -133,6 +171,10 @@ class GalleryServer(private val appContext: Context) {
                     // همهٔ عکس‌های انتخاب‌شده در یک فایل ZIP
                     get("/zip/{token}") {
                         val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
                         if (!AlbumStore.isPaid(appContext, token)) {
                             call.respond(HttpStatusCode.Forbidden)
                             return@get

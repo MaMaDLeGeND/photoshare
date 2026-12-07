@@ -55,6 +55,14 @@
 <body>
 <div class="grid" id="grid"></div>
 
+<!-- جلسه پایان یافته -->
+<div id="ended" class="hidden">
+    <div class="dl-head">
+        <h2>این جلسه پایان یافته است</h2>
+        <p>برای دیدن عکس‌ها، از عکاس QR جدید بخواهید.</p>
+    </div>
+</div>
+
 <!-- حالت تحویل -->
 <div id="delivery" class="hidden">
     <div class="dl-head">
@@ -63,7 +71,8 @@
         <a class="zip" id="zipLink" href="#">⬇ دانلود همهٔ عکس‌ها (ZIP)</a>
         <p class="tip">
             آیفون: روی عکس انگشت نگه دارید و «Add to Photos / افزودن به عکس‌ها» را بزنید.<br>
-            اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید.
+            اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید.<br>
+            عکس‌ها را همین حالا ذخیره کنید؛ بعد از پایان جلسه این صفحه بسته می‌شود.
         </p>
     </div>
     <div id="dlList"></div>
@@ -238,16 +247,29 @@
       t0 = null;
     });
 
-    /* ---------- پرداخت و انتظار تأیید ---------- */
+    /* ---------- جلسه پایان یافته ---------- */
     function stopPolling(){
       if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
     }
 
+    function showEnded(){
+      stopPolling();
+      lb.classList.add('hidden');
+      document.getElementById('grid').classList.add('hidden');
+      document.getElementById('delivery').classList.add('hidden');
+      document.querySelector('.bar').classList.add('hidden');
+      document.body.style.paddingBottom = '20px';
+      document.getElementById('ended').classList.remove('hidden');
+    }
+
+    /* ---------- پرداخت و انتظار تأیید ---------- */
     function startPolling(){
       stopPolling();
       pollTimer = setInterval(async ()=>{
         try{
-          const s = await (await fetch(`/api/album/${token}/status`)).json();
+          const resp = await fetch(`/api/album/${token}/status`);
+          if(resp.status === 404){ showEnded(); return; }
+          const s = await resp.json();
           if(s.paid){ stopPolling(); location.reload(); }
         }catch(e){}
       }, 2000);
@@ -290,7 +312,11 @@
 
     /* ---------- بارگذاری آلبوم ---------- */
     async function load(){
-      album = await (await fetch('/api/album/'+token)).json();
+      let r;
+      try{ r = await fetch('/api/album/'+token); }
+      catch(e){ showEnded(); return; }
+      if(!r.ok){ showEnded(); return; }
+      album = await r.json();
       selected = new Set(album.selected || []);
 
       if(album.paid && selected.size){
@@ -312,7 +338,6 @@
       document.getElementById('owner').textContent = 'به نام: ' + album.cardOwner;
       render();
 
-      // اگر قبلاً انتخاب ثبت شده و هنوز پرداخت تأیید نشده
       if(selected.size) showPay();
     }
 
@@ -322,6 +347,7 @@
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({photoIds:[...selected]})
       });
+      if(r.status === 404){ showEnded(); return; }
       if(!r.ok){
         alert('ثبت انتخاب انجام نشد. صفحه را دوباره باز کنید.');
         location.reload();
