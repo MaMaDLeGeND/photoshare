@@ -1,22 +1,31 @@
 package com.example.photoshare
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
+import java.util.Locale
 
 class MainActivity : Activity() {
 
     // این دو مقدار را با نام و رمز هات‌اسپات گوشی خودت عوض کن
-    private val wifiName = "RedmiA5"
-    private val wifiPassword = "123456789"
+    private val wifiName = "Saeido"
+    private val wifiPassword = "pascal12"
 
     private val albumToken = "demo"
     private val pickPhotos = 1001
@@ -24,10 +33,67 @@ class MainActivity : Activity() {
     private var server: GalleryServer? = null
     private var albumUrl: String? = null
     private var showingWifi = true
+
     private lateinit var photoInfo: TextView
+    private lateinit var selInfo: TextView
+    private lateinit var thumbRow: LinearLayout
+    private lateinit var confirmButton: Button
+    private lateinit var resetButton: Button
+    private var lastSelectionKey = ""
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val poller = object : Runnable {
+        override fun run() {
+            refreshSelection()
+            handler.postDelayed(this, 2000)
+        }
+    }
 
     private fun refreshPhotoCount() {
         photoInfo.text = "تعداد عکس‌های آلبوم: ${AlbumStore.listIds(this, albumToken).size}"
+    }
+
+    private fun decodeThumb(file: File): Bitmap? {
+        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+        return BitmapFactory.decodeFile(file.path, opts)
+    }
+
+    // نمایش انتخاب مشتری روی گوشی عکاس
+    private fun refreshSelection() {
+        val ids = AlbumStore.loadSelection(this, albumToken)
+        val paid = AlbumStore.isPaid(this, albumToken)
+        val key = ids.joinToString(",") + "|" + paid
+        if (key == lastSelectionKey) return
+        lastSelectionKey = key
+
+        thumbRow.removeAllViews()
+        if (ids.isEmpty()) {
+            selInfo.text = "هنوز مشتری انتخابی ثبت نکرده است."
+            confirmButton.visibility = View.GONE
+            resetButton.visibility = View.GONE
+            return
+        }
+
+        val priceText = String.format(Locale.US, "%,d", AlbumStore.priceFor(ids.size))
+        selInfo.text = if (paid) {
+            "✅ پرداخت تأیید شد و عکس‌ها برای مشتری باز شد.\n${ids.size} عکس · $priceText تومان"
+        } else {
+            "مشتری ${ids.size} عکس انتخاب کرده است.\nمبلغ: $priceText تومان\nبعد از دریافت پول، تأیید کن."
+        }
+        confirmButton.visibility = if (paid) View.GONE else View.VISIBLE
+        resetButton.visibility = View.VISIBLE
+
+        for (id in ids) {
+            val file = AlbumStore.previewFile(this, albumToken, id) ?: continue
+            val bmp = decodeThumb(file) ?: continue
+            val iv = ImageView(this)
+            iv.setImageBitmap(bmp)
+            iv.scaleType = ImageView.ScaleType.CENTER_CROP
+            val lp = LinearLayout.LayoutParams(220, 293)
+            lp.setMargins(6, 0, 6, 0)
+            iv.layoutParams = lp
+            thumbRow.addView(iv)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +101,7 @@ class MainActivity : Activity() {
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_HORIZONTAL
             setPadding(48, 48, 48, 48)
         }
 
@@ -64,6 +130,33 @@ class MainActivity : Activity() {
         }
 
         val switchButton = Button(this).apply { visibility = View.GONE }
+
+        val selTitle = TextView(this).apply {
+            text = "— انتخاب مشتری —"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setPadding(0, 48, 0, 16)
+        }
+
+        selInfo = TextView(this).apply {
+            textSize = 16f
+            gravity = Gravity.CENTER
+        }
+
+        thumbRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val thumbScroll = HorizontalScrollView(this).apply { addView(thumbRow) }
+
+        confirmButton = Button(this).apply {
+            text = "پرداخت تأیید شد، ارسال کن"
+            visibility = View.GONE
+        }
+
+        resetButton = Button(this).apply {
+            text = "پاک کردن انتخاب و پرداخت"
+            visibility = View.GONE
+        }
 
         fun showCurrent() {
             val url = albumUrl ?: return
@@ -116,6 +209,30 @@ class MainActivity : Activity() {
             showCurrent()
         }
 
+        confirmButton.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("تأیید پرداخت")
+                .setMessage("پول دریافت شده است؟ با تأیید، عکس‌های اصلی برای مشتری باز می‌شود.")
+                .setPositiveButton("بله، ارسال کن") { _, _ ->
+                    AlbumStore.setPaid(this, albumToken, true)
+                    refreshSelection()
+                }
+                .setNegativeButton("انصراف", null)
+                .show()
+        }
+
+        resetButton.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("پاک کردن")
+                .setMessage("انتخاب مشتری و وضعیت پرداخت پاک شود؟ (عکس‌های آلبوم می‌مانند)")
+                .setPositiveButton("بله، پاک کن") { _, _ ->
+                    AlbumStore.resetSelection(this, albumToken)
+                    refreshSelection()
+                }
+                .setNegativeButton("انصراف", null)
+                .show()
+        }
+
         layout.addView(title)
         layout.addView(photoInfo)
         layout.addView(pickButton)
@@ -123,9 +240,27 @@ class MainActivity : Activity() {
         layout.addView(qr)
         layout.addView(caption)
         layout.addView(switchButton)
-        setContentView(layout)
+        layout.addView(selTitle)
+        layout.addView(selInfo)
+        layout.addView(thumbScroll)
+        layout.addView(confirmButton)
+        layout.addView(resetButton)
+
+        val scroll = ScrollView(this)
+        scroll.addView(layout)
+        setContentView(scroll)
 
         refreshPhotoCount()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.post(poller)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(poller)
+        super.onPause()
     }
 
     @Deprecated("Deprecated in Java")

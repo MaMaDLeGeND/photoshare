@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>آلبوم شما</title>
     <style>
-        body{font-family:system-ui,Tahoma;margin:0;background:#111;color:#fff;padding-bottom:180px}
+        body{font-family:system-ui,Tahoma;margin:0;background:#111;color:#fff;padding-bottom:300px}
         .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:6px}
         .item{position:relative;border-radius:10px;overflow:hidden}
         .item img{width:100%;display:block;aspect-ratio:3/4;object-fit:cover}
@@ -14,7 +14,7 @@
               background:#0008;display:flex;align-items:center;justify-content:center}
         .sel .tick{background:#2ecc71;color:#000}
         .bar{position:fixed;bottom:0;left:0;right:0;background:#1c1c1e;padding:12px 16px;
-             border-top:1px solid #333}
+             border-top:1px solid #333;max-height:60vh;overflow:auto}
         .row{display:flex;justify-content:space-between;align-items:center;margin:4px 0}
         button{border:0;border-radius:10px;padding:12px 16px;font-size:16px;cursor:pointer}
         .primary{background:#2ecc71;color:#000;width:100%;margin-top:8px}
@@ -38,11 +38,36 @@
         .lb-bottom{padding:12px 16px;background:#1c1c1e;display:flex;gap:12px;align-items:center}
         #lbSel{background:#444;color:#fff;flex:1}
         #lbSel.on{background:#2ecc71;color:#000}
+        #lbSel:disabled{opacity:.6}
         #lbInfo{font-size:14px;white-space:nowrap}
+
+        /* حالت تحویل عکس‌ها */
+        .dl-head{padding:16px;text-align:center}
+        .zip{display:block;background:#2ecc71;color:#000;padding:14px;border-radius:10px;
+             text-decoration:none;font-weight:bold;margin:10px 0}
+        .tip{font-size:13px;color:#aaa;line-height:1.8}
+        .dl-item{margin:12px 6px}
+        .dl-item img{width:100%;border-radius:10px;display:block}
+        .dl-item a{display:block;text-align:center;background:#333;color:#fff;padding:10px;
+                   border-radius:10px;margin-top:6px;text-decoration:none}
     </style>
 </head>
 <body>
 <div class="grid" id="grid"></div>
+
+<!-- حالت تحویل -->
+<div id="delivery" class="hidden">
+    <div class="dl-head">
+        <h2>✅ پرداخت تأیید شد</h2>
+        <p>عکس‌های شما آماده است.</p>
+        <a class="zip" id="zipLink" href="#">⬇ دانلود همهٔ عکس‌ها (ZIP)</a>
+        <p class="tip">
+            آیفون: روی عکس انگشت نگه دارید و «Add to Photos / افزودن به عکس‌ها» را بزنید.<br>
+            اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید.
+        </p>
+    </div>
+    <div id="dlList"></div>
+</div>
 
 <div class="bar">
     <div class="row"><span>تعداد انتخاب: <b id="count">۰</b></span>
@@ -56,6 +81,10 @@
             <button id="copy">کپی</button>
         </div>
         <div id="msg"></div>
+        <div class="row">
+            <span>⏳ منتظر تأیید عکاس...</span>
+            <button id="edit">ویرایش انتخاب</button>
+        </div>
     </div>
 </div>
 
@@ -77,6 +106,8 @@
 <script>
     const token = location.pathname.split('/').pop();
     let album, selected = new Set();
+    let locked = false;
+    let pollTimer = null;
 
     const fa = n => Number(n).toLocaleString('fa-IR');
 
@@ -103,6 +134,7 @@
     }
 
     function toggle(id){
+      if(locked) return;
       selected.has(id) ? selected.delete(id) : selected.add(id);
       render();
     }
@@ -117,6 +149,7 @@
       const b = document.getElementById('lbSel');
       b.textContent = on ? '✓ انتخاب شد (برای حذف لمس کنید)' : 'انتخاب این عکس';
       b.classList.toggle('on', on);
+      b.disabled = locked;
       document.getElementById('lbInfo').textContent =
         fa(selected.size) + ' عکس · ' + fa(priceFor(selected.size)) + ' تومان';
     }
@@ -205,9 +238,66 @@
       t0 = null;
     });
 
+    /* ---------- پرداخت و انتظار تأیید ---------- */
+    function stopPolling(){
+      if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    function startPolling(){
+      stopPolling();
+      pollTimer = setInterval(async ()=>{
+        try{
+          const s = await (await fetch(`/api/album/${token}/status`)).json();
+          if(s.paid){ stopPolling(); location.reload(); }
+        }catch(e){}
+      }, 2000);
+    }
+
+    function showPay(){
+      locked = true;
+      document.getElementById('pay').classList.remove('hidden');
+      document.getElementById('submit').classList.add('hidden');
+      document.getElementById('msg').textContent =
+        'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.';
+      startPolling();
+    }
+
+    function showSelectMode(){
+      locked = false;
+      document.getElementById('pay').classList.add('hidden');
+      document.getElementById('submit').classList.remove('hidden');
+      stopPolling();
+      render();
+    }
+
+    /* ---------- حالت تحویل ---------- */
+    function showDelivery(){
+      document.getElementById('grid').classList.add('hidden');
+      document.querySelector('.bar').classList.add('hidden');
+      document.body.style.paddingBottom = '20px';
+      document.getElementById('zipLink').href = `/zip/${token}`;
+      const list = document.getElementById('dlList');
+      album.selected.forEach((id, i)=>{
+        const d = document.createElement('div');
+        d.className = 'dl-item';
+        d.innerHTML =
+          `<img src="/original/${token}/${id}" loading="lazy">` +
+          `<a href="/original/${token}/${id}?dl=1" download>⬇ دانلود عکس ${fa(i + 1)}</a>`;
+        list.appendChild(d);
+      });
+      document.getElementById('delivery').classList.remove('hidden');
+    }
+
     /* ---------- بارگذاری آلبوم ---------- */
     async function load(){
       album = await (await fetch('/api/album/'+token)).json();
+      selected = new Set(album.selected || []);
+
+      if(album.paid && selected.size){
+        showDelivery();
+        return;
+      }
+
       const grid = document.getElementById('grid');
       album.photos.forEach((p, i)=>{
         const d = document.createElement('div');
@@ -221,19 +311,26 @@
       document.getElementById('card').textContent = album.cardNumber;
       document.getElementById('owner').textContent = 'به نام: ' + album.cardOwner;
       render();
+
+      // اگر قبلاً انتخاب ثبت شده و هنوز پرداخت تأیید نشده
+      if(selected.size) showPay();
     }
 
     document.getElementById('submit').onclick = async ()=>{
       if(!selected.size) return alert('حداقل یک عکس انتخاب کنید');
-      await fetch(`/api/album/${token}/select`,{
+      const r = await fetch(`/api/album/${token}/select`,{
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({photoIds:[...selected]})
       });
-      document.getElementById('pay').classList.remove('hidden');
-      document.getElementById('submit').classList.add('hidden');
-      document.getElementById('msg').textContent =
-        'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.';
+      if(!r.ok){
+        alert('ثبت انتخاب انجام نشد. صفحه را دوباره باز کنید.');
+        location.reload();
+        return;
+      }
+      showPay();
     };
+
+    document.getElementById('edit').onclick = showSelectMode;
 
     // کپی بدون نیاز به HTTPS
     document.getElementById('copy').onclick = ()=>{

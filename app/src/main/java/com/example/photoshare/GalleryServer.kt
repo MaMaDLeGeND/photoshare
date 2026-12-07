@@ -2,14 +2,17 @@ package com.example.photoshare
 
 import android.content.Context
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -18,8 +21,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
-class GalleryServer(private val context: Context) {
+class GalleryServer(private val appContext: Context) {
 
     private var engine: ApplicationEngine? = null
 
@@ -30,7 +35,7 @@ class GalleryServer(private val context: Context) {
 
                     // صفحهٔ گالری
                     get("/a/{token}") {
-                        val html = this@GalleryServer.context.resources.openRawResource(R.raw.gallery)
+                        val html = appContext.resources.openRawResource(R.raw.gallery)
                             .bufferedReader().readText()
                         call.respondText(html, ContentType.Text.Html)
                     }
@@ -39,7 +44,7 @@ class GalleryServer(private val context: Context) {
                     get("/api/album/{token}") {
                         val token = call.parameters["token"] ?: "demo"
                         val photos = JSONArray()
-                        for (id in AlbumStore.listIds(this@GalleryServer.context, token)) {
+                        for (id in AlbumStore.listIds(appContext, token)) {
                             photos.put(
                                 JSONObject()
                                     .put("id", id)
@@ -47,23 +52,31 @@ class GalleryServer(private val context: Context) {
                             )
                         }
                         val tiers = JSONObject()
-                            .put("1", 150000)
-                            .put("3", 300000)
-                            .put("6", 450000)
+                        for ((count, price) in AlbumStore.priceTiers) {
+                            tiers.put(count.toString(), price)
+                        }
                         val album = JSONObject()
                             .put("photos", photos)
                             .put("priceTiers", tiers)
                             .put("cardNumber", "6037 0000 0000 0000")
                             .put("cardOwner", "نام عکاس")
-                            .put("paid", false)
+                            .put("selected", JSONArray(AlbumStore.loadSelection(appContext, token)))
+                            .put("paid", AlbumStore.isPaid(appContext, token))
                         call.respondText(album.toString(), ContentType.Application.Json)
+                    }
+
+                    // وضعیت سبک (صفحهٔ مشتری مرتب این را چک می‌کند)
+                    get("/api/album/{token}/status") {
+                        val token = call.parameters["token"] ?: "demo"
+                        val s = JSONObject().put("paid", AlbumStore.isPaid(appContext, token))
+                        call.respondText(s.toString(), ContentType.Application.Json)
                     }
 
                     // پیش‌نمایش واترمارک‌دار
                     get("/thumb/{token}/{id}") {
                         val token = call.parameters["token"] ?: ""
                         val id = call.parameters["id"] ?: ""
-                        val file = AlbumStore.previewFile(this@GalleryServer.context, token, id)
+                        val file = AlbumStore.previewFile(appContext, token, id)
                         if (file == null) {
                             call.respond(HttpStatusCode.NotFound)
                         } else {
@@ -73,9 +86,73 @@ class GalleryServer(private val context: Context) {
 
                     // ثبت انتخاب مشتری
                     post("/api/album/{token}/select") {
-                        val body = call.receiveText()
-                        android.util.Log.d("GalleryServer", "انتخاب مشتری: $body")
-                        call.respond(HttpStatusCode.OK)
+                        val token = call.parameters["token"] ?: "demo"
+                        if (AlbumStore.isPaid(appContext, token)) {
+                            call.respond(HttpStatusCode.Conflict)
+                            return@post
+                        }
+                        try {
+                            val arr = JSONObject(call.receiveText()).optJSONArray("photoIds")
+                            val ids = mutableListOf<String>()
+                            if (arr != null) {
+                                for (i in 0 until arr.length()) ids.add(arr.getString(i))
+                            }
+                            AlbumStore.saveSelection(appContext, token, ids)
+                            call.respond(HttpStatusCode.OK)
+                        } catch (e: Exception) {
+                            call.respond(HttpStatusCode.BadRequest)
+                        }
+                    }
+
+                    // عکس اصلی: فقط بعد از تأیید پرداخت و فقط عکس‌های انتخاب‌شده
+                    get("/original/{token}/{id}") {
+                        val token = call.parameters["token"] ?: ""
+                        val id = call.parameters["id"] ?: ""
+                        if (!AlbumStore.isPaid(appContext, token) ||
+                            id !in AlbumStore.loadSelection(appContext, token)
+                        ) {
+                            call.respond(HttpStatusCode.Forbidden)
+                            return@get
+                        }
+                        val file = AlbumStore.originalFile(appContext, token, id)
+                        if (file == null) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
+                        if (call.request.queryParameters["dl"] == "1") {
+                            call.response.header(
+                                HttpHeaders.ContentDisposition,
+                                "attachment; filename=\"photo_$id.jpg\""
+                            )
+                        }
+                        call.respondOutputStream(ContentType.Image.JPEG) {
+                            file.inputStream().use { it.copyTo(this) }
+                        }
+                    }
+
+                    // همهٔ عکس‌های انتخاب‌شده در یک فایل ZIP
+                    get("/zip/{token}") {
+                        val token = call.parameters["token"] ?: ""
+                        if (!AlbumStore.isPaid(appContext, token)) {
+                            call.respond(HttpStatusCode.Forbidden)
+                            return@get
+                        }
+                        val files = AlbumStore.loadSelection(appContext, token)
+                            .mapNotNull { AlbumStore.originalFile(appContext, token, it) }
+                        call.response.header(
+                            HttpHeaders.ContentDisposition,
+                            "attachment; filename=\"photos.zip\""
+                        )
+                        call.respondOutputStream(ContentType.Application.Zip) {
+                            ZipOutputStream(this).use { zip ->
+                                zip.setLevel(0)
+                                files.forEachIndexed { i, f ->
+                                    zip.putNextEntry(ZipEntry("photo_${i + 1}.jpg"))
+                                    f.inputStream().use { it.copyTo(zip) }
+                                    zip.closeEntry()
+                                }
+                            }
+                        }
                     }
                 }
             }.also { it.start(wait = false) }
