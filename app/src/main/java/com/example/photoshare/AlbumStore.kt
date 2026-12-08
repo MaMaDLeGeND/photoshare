@@ -17,18 +17,6 @@ object AlbumStore {
     private const val WATERMARK = "PHOTO PREVIEW"
     private const val PREVIEW_MAX_SIDE = 1280
 
-    // قیمت‌ها: تعداد عکس -> مبلغ کل (تومان). بعداً صفحهٔ تنظیمات می‌گذاریم.
-    val priceTiers: Map<Int, Long> = linkedMapOf(1 to 150000L, 3 to 300000L, 6 to 450000L)
-
-    fun priceFor(count: Int): Long {
-        if (count <= 0) return 0L
-        var p = priceTiers.values.first()
-        for ((c, price) in priceTiers) {
-            if (count >= c) p = price
-        }
-        return p
-    }
-
     // فقط حرف، عدد، خط تیره و زیرخط (برای امنیت مسیر فایل‌ها)
     private fun safe(s: String): String =
         s.filter { it.isLetterOrDigit() || it == '_' || it == '-' }

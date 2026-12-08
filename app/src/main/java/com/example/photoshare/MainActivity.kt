@@ -23,17 +23,17 @@ import java.util.Locale
 
 class MainActivity : Activity() {
 
-    // این دو مقدار را با نام و رمز هات‌اسپات گوشی خودت عوض کن
-    private val wifiName = "Amir1ax"
-    private val wifiPassword = "amirezaak1234"
-
     private val pickPhotos = 1001
 
     private var server: GalleryServer? = null
     private var albumUrl: String? = null
     private var showingWifi = true
 
+    private lateinit var setupHint: TextView
     private lateinit var photoInfo: TextView
+    private lateinit var qr: ImageView
+    private lateinit var caption: TextView
+    private lateinit var switchButton: Button
     private lateinit var selInfo: TextView
     private lateinit var thumbRow: LinearLayout
     private lateinit var confirmButton: Button
@@ -53,6 +53,34 @@ class MainActivity : Activity() {
 
     private fun refreshPhotoCount() {
         photoInfo.text = "تعداد عکس‌های آلبوم: ${AlbumStore.listIds(this, token()).size}"
+    }
+
+    private fun refreshSetupHint() {
+        val missing = AppSettings.wifiName(this).isEmpty()
+        setupHint.visibility = if (missing) View.VISIBLE else View.GONE
+    }
+
+    // نمایش QR وای‌فای یا QR آلبوم
+    private fun showCurrent() {
+        val url = albumUrl ?: return
+        val ssid = AppSettings.wifiName(this)
+        val hasWifi = ssid.isNotEmpty()
+        if (!hasWifi) showingWifi = false
+        switchButton.visibility = if (hasWifi) View.VISIBLE else View.GONE
+
+        if (showingWifi) {
+            qr.setImageBitmap(makeQr(wifiQrText(ssid, AppSettings.wifiPassword(this))))
+            caption.text = "مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود"
+            switchButton.text = "مرحله ۲: نمایش QR آلبوم"
+        } else {
+            qr.setImageBitmap(makeQr(url))
+            caption.text = if (hasWifi) {
+                "مرحله ۲: اسکن برای دیدن آلبوم\n$url"
+            } else {
+                "اسکن برای دیدن آلبوم\n$url\n(برای اتصال خودکار به وای‌فای، از ⚙ تنظیمات نام و رمز هات‌اسپات را وارد کن.)"
+            }
+            switchButton.text = "برگشت به QR وای‌فای"
+        }
     }
 
     private fun decodeThumb(file: File): Bitmap? {
@@ -77,7 +105,7 @@ class MainActivity : Activity() {
             return
         }
 
-        val priceText = String.format(Locale.US, "%,d", AlbumStore.priceFor(ids.size))
+        val priceText = String.format(Locale.US, "%,d", AppSettings.priceFor(this, ids.size))
         selInfo.text = if (paid) {
             "✅ پرداخت تأیید شد و عکس‌ها برای مشتری باز شد.\n${ids.size} عکس · $priceText تومان"
         } else {
@@ -108,10 +136,19 @@ class MainActivity : Activity() {
             setPadding(48, 48, 48, 48)
         }
 
+        val settingsButton = Button(this).apply { text = "⚙ تنظیمات" }
+
         val title = TextView(this).apply {
             text = "سرور گالری"
             textSize = 24f
             gravity = Gravity.CENTER
+        }
+
+        setupHint = TextView(this).apply {
+            text = "برای شروع، از ⚙ تنظیمات نام و رمز هات‌اسپات و شمارهٔ کارت را وارد کن."
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, 16, 0, 16)
         }
 
         photoInfo = TextView(this).apply {
@@ -125,17 +162,17 @@ class MainActivity : Activity() {
         val pickButton = Button(this).apply { text = "افزودن عکس به آلبوم" }
         val startButton = Button(this).apply { text = "روشن کردن سرور" }
 
-        val qr = ImageView(this).apply {
+        qr = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(700, 700)
         }
 
-        val caption = TextView(this).apply {
+        caption = TextView(this).apply {
             textSize = 16f
             gravity = Gravity.CENTER
             setTextIsSelectable(true)
         }
 
-        val switchButton = Button(this).apply { visibility = View.GONE }
+        switchButton = Button(this).apply { visibility = View.GONE }
 
         val selTitle = TextView(this).apply {
             text = "— انتخاب مشتری —"
@@ -164,17 +201,8 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
 
-        fun showCurrent() {
-            val url = albumUrl ?: return
-            if (showingWifi) {
-                qr.setImageBitmap(makeQr(wifiQrText(wifiName, wifiPassword)))
-                caption.text = "مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود"
-                switchButton.text = "مرحله ۲: نمایش QR آلبوم"
-            } else {
-                qr.setImageBitmap(makeQr(url))
-                caption.text = "مرحله ۲: اسکن برای دیدن آلبوم\n$url"
-                switchButton.text = "برگشت به QR وای‌فای"
-            }
+        settingsButton.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
         pickButton.setOnClickListener {
@@ -196,7 +224,6 @@ class MainActivity : Activity() {
                     albumUrl = "http://$ip:8080/a/${token()}"
                     showingWifi = true
                     showCurrent()
-                    switchButton.visibility = View.VISIBLE
                 }
                 startButton.text = "خاموش کردن سرور"
             } else {
@@ -267,7 +294,9 @@ class MainActivity : Activity() {
                 .show()
         }
 
+        layout.addView(settingsButton)
         layout.addView(title)
+        layout.addView(setupHint)
         layout.addView(photoInfo)
         layout.addView(newCustomerButton)
         layout.addView(pickButton)
@@ -298,6 +327,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        refreshSetupHint()
+        showCurrent()            // اگر تنظیمات عوض شده، QR دوباره ساخته شود
+        lastSelectionKey = ""    // قیمت‌های جدید دوباره نمایش داده شود
         handler.post(poller)
     }
 

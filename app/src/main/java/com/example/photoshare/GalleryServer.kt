@@ -74,14 +74,14 @@ class GalleryServer(private val appContext: Context) {
                             )
                         }
                         val tiers = JSONObject()
-                        for ((count, price) in AlbumStore.priceTiers) {
+                        for ((count, price) in AppSettings.priceTiers(appContext)) {
                             tiers.put(count.toString(), price)
                         }
                         val album = JSONObject()
                             .put("photos", photos)
                             .put("priceTiers", tiers)
-                            .put("cardNumber", "6037 0000 0000 0000")
-                            .put("cardOwner", "نام عکاس")
+                            .put("cardNumber", AppSettings.cardNumber(appContext))
+                            .put("cardOwner", AppSettings.cardOwner(appContext))
                             .put("selected", JSONArray(AlbumStore.loadSelection(appContext, token)))
                             .put("paid", AlbumStore.isPaid(appContext, token))
                         call.respondText(album.toString(), ContentType.Application.Json)

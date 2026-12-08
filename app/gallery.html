@@ -84,9 +84,12 @@
         body: JSON.stringify({photoIds:[...selected]})
       });
       document.getElementById('pay').classList.remove('hidden');
-      document.getElementById('submit').classList.add('hidden');
-      document.getElementById('msg').textContent =
-        'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.';
+      document.getElementById('submit').classList.add('hidden');  const hasCard = !!album.cardNumber;
+      document.getElementById('card').parentElement.classList.toggle('hidden', !hasCard);
+      document.getElementById('owner').parentElement.classList.toggle('hidden', !album.cardOwner);
+      document.getElementById('msg').textContent = hasCard
+    ? 'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.'
+    : 'روش پرداخت را از عکاس بپرسید.';
     };
 
     // کپی بدون نیاز به HTTPS

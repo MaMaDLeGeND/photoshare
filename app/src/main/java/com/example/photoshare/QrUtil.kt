@@ -15,8 +15,13 @@ fun makeQr(text: String, size: Int = 700): Bitmap {
     }
     return bmp
 }
+
 fun wifiQrText(ssid: String, password: String): String {
     fun esc(s: String) = s.replace("\\", "\\\\").replace(";", "\\;")
         .replace(",", "\\,").replace(":", "\\:").replace("\"", "\\\"")
-    return "WIFI:T:WPA;S:${esc(ssid)};P:${esc(password)};;"
+    return if (password.isEmpty()) {
+        "WIFI:T:nopass;S:${esc(ssid)};;"
+    } else {
+        "WIFI:T:WPA;S:${esc(ssid)};P:${esc(password)};;"
+    }
 }
