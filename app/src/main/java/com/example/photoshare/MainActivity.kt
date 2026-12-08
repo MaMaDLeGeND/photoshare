@@ -1,11 +1,14 @@
 package com.example.photoshare
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -25,12 +28,14 @@ class MainActivity : Activity() {
 
     private val pickPhotos = 1001
 
-    private var server: GalleryServer? = null
+    // سرور حالا داخل GalleryService اجرا می‌شود؛ اینجا فقط وضعیتش را نشان می‌دهیم
+    private var serverOn = false
     private var albumUrl: String? = null
     private var showingWifi = true
 
     private lateinit var setupHint: TextView
     private lateinit var photoInfo: TextView
+    private lateinit var startButton: Button
     private lateinit var qr: ImageView
     private lateinit var caption: TextView
     private lateinit var switchButton: Button
@@ -43,6 +48,7 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val poller = object : Runnable {
         override fun run() {
+            syncServerState()
             refreshSelection()
             handler.postDelayed(this, 2000)
         }
@@ -60,9 +66,57 @@ class MainActivity : Activity() {
         setupHint.visibility = if (missing) View.VISIBLE else View.GONE
     }
 
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2001)
+        }
+    }
+
+    // آدرس آلبوم را از IP فعلی گوشی می‌سازد
+    private fun computeAlbumUrl() {
+        val ip = getLocalIp()
+        albumUrl = if (ip == null) null else "http://$ip:8080/a/${token()}"
+    }
+
+    // وضعیت واقعی سرویس را با صفحه هماهنگ می‌کند
+    // (مثلاً اگر عکاس از اعلان «خاموش کردن» را زد، یا هات‌اسپات تازه روشن شد)
+    private fun syncServerState() {
+        val actual = GalleryService.running
+        var changed = false
+        if (actual != serverOn) {
+            serverOn = actual
+            changed = true
+        }
+        if (serverOn && albumUrl == null) {
+            computeAlbumUrl()
+            if (albumUrl != null) changed = true
+        }
+        if (changed) updateServerUi()
+    }
+
+    private fun updateServerUi() {
+        startButton.text = if (serverOn) "خاموش کردن سرور" else "روشن کردن سرور"
+        if (serverOn) {
+            showCurrent()
+        } else {
+            albumUrl = null
+            qr.setImageDrawable(null)
+            caption.text = ""
+            switchButton.visibility = View.GONE
+        }
+    }
+
     // نمایش QR وای‌فای یا QR آلبوم
     private fun showCurrent() {
-        val url = albumUrl ?: return
+        val url = albumUrl
+        if (url == null) {
+            qr.setImageDrawable(null)
+            switchButton.visibility = View.GONE
+            caption.text = if (serverOn) "آدرس پیدا نشد. اول هات‌اسپات را روشن کن." else ""
+            return
+        }
         val ssid = AppSettings.wifiName(this)
         val hasWifi = ssid.isNotEmpty()
         if (!hasWifi) showingWifi = false
@@ -160,7 +214,7 @@ class MainActivity : Activity() {
             text = "🆕 مشتری جدید (پاک کردن آلبوم قبلی)"
         }
         val pickButton = Button(this).apply { text = "افزودن عکس به آلبوم" }
-        val startButton = Button(this).apply { text = "روشن کردن سرور" }
+        startButton = Button(this).apply { text = "روشن کردن سرور" }
 
         qr = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(700, 700)
@@ -215,26 +269,23 @@ class MainActivity : Activity() {
         }
 
         startButton.setOnClickListener {
-            if (server == null) {
-                server = GalleryServer(applicationContext).also { it.start() }
-                val ip = getLocalIp()
-                if (ip == null) {
-                    caption.text = "آدرس پیدا نشد. اول هات‌اسپات را روشن کن."
-                } else {
-                    albumUrl = "http://$ip:8080/a/${token()}"
-                    showingWifi = true
-                    showCurrent()
-                }
-                startButton.text = "خاموش کردن سرور"
+            if (!serverOn) {
+                askNotificationPermission()
+                GalleryService.running = true
+                startForegroundService(
+                    Intent(this, GalleryService::class.java).setAction(GalleryService.ACTION_START)
+                )
+                serverOn = true
+                showingWifi = true
+                computeAlbumUrl()
             } else {
-                server?.stop()
-                server = null
-                albumUrl = null
-                qr.setImageDrawable(null)
-                caption.text = ""
-                switchButton.visibility = View.GONE
-                startButton.text = "روشن کردن سرور"
+                GalleryService.running = false
+                startService(
+                    Intent(this, GalleryService::class.java).setAction(GalleryService.ACTION_STOP)
+                )
+                serverOn = false
             }
+            updateServerUi()
         }
 
         switchButton.setOnClickListener {
@@ -255,13 +306,10 @@ class MainActivity : Activity() {
                     AppSettings.startNewToken(this)
                     Thread { AlbumStore.deleteAlbum(applicationContext, old) }.start()
                     lastSelectionKey = "reset"
-                    if (server != null) {
-                        val ip = getLocalIp()
-                        if (ip != null) {
-                            albumUrl = "http://$ip:8080/a/${token()}"
-                            showingWifi = true
-                            showCurrent()
-                        }
+                    if (serverOn) {
+                        showingWifi = true
+                        computeAlbumUrl()
+                        updateServerUi()
                     }
                     refreshPhotoCount()
                     refreshSelection()
@@ -328,7 +376,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshSetupHint()
-        showCurrent()            // اگر تنظیمات عوض شده، QR دوباره ساخته شود
+        // وضعیت واقعی سرویس: ممکن است وقتی برنامه بسته بود روشن مانده باشد
+        serverOn = GalleryService.running
+        if (serverOn) computeAlbumUrl() else albumUrl = null
+        updateServerUi()
         lastSelectionKey = ""    // قیمت‌های جدید دوباره نمایش داده شود
         handler.post(poller)
     }
@@ -363,10 +414,5 @@ class MainActivity : Activity() {
             }
             runOnUiThread { refreshPhotoCount() }
         }.start()
-    }
-
-    override fun onDestroy() {
-        server?.stop()
-        super.onDestroy()
     }
 }

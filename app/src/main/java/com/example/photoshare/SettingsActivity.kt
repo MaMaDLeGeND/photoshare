@@ -70,7 +70,18 @@ class SettingsActivity : Activity() {
                 ).show()
             }
         }
-
+        val batteryButton = Button(this).apply { text = "جلوگیری از بسته شدن برنامه (تنظیمات باتری)" }
+        batteryButton.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "باز نشد. از تنظیمات گوشی، بخش باتری را پیدا کن.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
         // --- پرداخت ---
         val cardNumber = field(
             "شماره کارت",
@@ -137,6 +148,7 @@ class SettingsActivity : Activity() {
         root.addView(wifiName)
         root.addView(wifiPassword)
         root.addView(openHotspot)
+        root.addView(batteryButton)
 
         root.addView(label("پرداخت"))
         root.addView(note("این‌ها روی صفحهٔ مشتری نمایش داده می‌شود. اگر شماره کارت را خالی بگذاری، به مشتری گفته می‌شود روش پرداخت را از تو بپرسد."))
