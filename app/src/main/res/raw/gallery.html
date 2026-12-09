@@ -16,6 +16,7 @@
         .bar{position:fixed;bottom:0;left:0;right:0;background:#1c1c1e;padding:12px 16px;
              border-top:1px solid #333;max-height:60vh;overflow:auto}
         .row{display:flex;justify-content:space-between;align-items:center;margin:4px 0}
+        .bonus{font-size:13px;color:#ffd166;margin:2px 0 4px;line-height:1.7}
         button{border:0;border-radius:10px;padding:12px 16px;font-size:16px;cursor:pointer}
         .primary{background:#2ecc71;color:#000;width:100%;margin-top:8px}
         .card{direction:ltr;font-size:18px;letter-spacing:1px}
@@ -79,8 +80,11 @@
 </div>
 
 <div class="bar">
-    <div class="row"><span>تعداد انتخاب: <b id="count">۰</b></span>
-        <span>مبلغ: <b id="price">۰</b> تومان</span></div>
+    <div class="row">
+        <span>تعداد انتخاب: <b id="count">۰</b></span>
+        <span id="priceBox">مبلغ: <b id="price">۰</b> تومان</span>
+    </div>
+    <div id="bonusLine" class="bonus hidden"></div>
     <button class="primary" id="submit">ثبت انتخاب و پرداخت</button>
 
     <div id="pay" class="hidden">
@@ -117,16 +121,37 @@
     let album, selected = new Set();
     let locked = false;
     let pollTimer = null;
+    let showPrices = false;
 
     const fa = n => Number(n).toLocaleString('fa-IR');
 
+    /* ---------- قیمت و تخفیف ---------- */
+    function bonusActive(){
+      const p = album.pricing;
+      return !!(p && p.bonusOn && p.every >= 2 && p.free >= 1 && p.free < p.every);
+    }
+
+    function freeFor(n){
+      if(!showPrices || !bonusActive() || n <= 0) return 0;
+      const p = album.pricing;
+      return Math.floor(n / p.every) * p.free;
+    }
+
     function priceFor(n){
-      if(!n) return 0;
-      const tiers = Object.entries(album.priceTiers)
-        .map(([k,v])=>[+k,+v]).sort((a,b)=>a[0]-b[0]);
-      let p = tiers[0][1];
-      for(const [cnt,price] of tiers){ if(n>=cnt) p = price; }
-      return p;
+      if(!showPrices || n <= 0) return 0;
+      const payable = Math.max(0, n - freeFor(n));
+      return payable * album.pricing.perPhoto;
+    }
+
+    function bonusText(n){
+      if(!showPrices || !bonusActive()) return '';
+      const p = album.pricing;
+      if(n === 0) return `🎁 به ازای هر ${fa(p.every)} عکس، ${fa(p.free)} عکس رایگان!`;
+      const f = freeFor(n);
+      const toNext = p.every - (n % p.every);
+      let t = f > 0 ? `🎁 ${fa(f)} عکس رایگان برای شما لحاظ شد. ` : '';
+      t += `با انتخاب ${fa(toNext)} عکس دیگر، ${fa(p.free)} عکس رایگان ${f > 0 ? 'بیشتر ' : ''}می‌گیرید.`;
+      return t;
     }
 
     const lb = document.getElementById('lb');
@@ -135,8 +160,15 @@
     let idx = 0, scale = 1, tx = 0, ty = 0;
 
     function render(){
-      document.getElementById('count').textContent = fa(selected.size);
-      document.getElementById('price').textContent = fa(priceFor(selected.size));
+      const n = selected.size;
+      document.getElementById('count').textContent = fa(n);
+      if(showPrices){
+        document.getElementById('price').textContent = fa(priceFor(n));
+      }
+      const bl = document.getElementById('bonusLine');
+      const bt = bonusText(n);
+      bl.textContent = bt;
+      bl.classList.toggle('hidden', !bt);
       document.querySelectorAll('.item').forEach(el =>
         el.classList.toggle('sel', selected.has(el.dataset.id)));
       if(!lb.classList.contains('hidden')) updateLbSel();
@@ -155,12 +187,14 @@
     function updateLbSel(){
       const p = album.photos[idx];
       const on = selected.has(p.id);
+      const n = selected.size;
       const b = document.getElementById('lbSel');
       b.textContent = on ? '✓ انتخاب شد (برای حذف لمس کنید)' : 'انتخاب این عکس';
       b.classList.toggle('on', on);
       b.disabled = locked;
-      document.getElementById('lbInfo').textContent =
-        fa(selected.size) + ' عکس · ' + fa(priceFor(selected.size)) + ' تومان';
+      document.getElementById('lbInfo').textContent = showPrices
+        ? fa(n) + ' عکس · ' + fa(priceFor(n)) + ' تومان'
+        : fa(n) + ' عکس';
     }
 
     function showImg(){
@@ -279,8 +313,18 @@
       locked = true;
       document.getElementById('pay').classList.remove('hidden');
       document.getElementById('submit').classList.add('hidden');
-      document.getElementById('msg').textContent =
-        'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.';
+      const hasCard = !!album.cardNumber;
+      document.getElementById('card').parentElement.classList.toggle('hidden', !hasCard);
+      document.getElementById('owner').parentElement.classList.toggle('hidden', !album.cardOwner);
+      let msg;
+      if(!hasCard){
+        msg = 'روش پرداخت را از عکاس بپرسید.';
+      } else if(showPrices){
+        msg = 'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.';
+      } else {
+        msg = 'مبلغ را از عکاس بپرسید، به کارت زیر واریز کنید و به او نشان دهید.';
+      }
+      document.getElementById('msg').textContent = msg;
       startPolling();
     }
 
@@ -318,6 +362,13 @@
       if(!r.ok){ showEnded(); return; }
       album = await r.json();
       selected = new Set(album.selected || []);
+
+      // اگر عکاس قیمت را مخفی کرده باشد، سرور اصلاً «pricing» نمی‌فرستد
+      showPrices = !!album.pricing;
+      if(!showPrices){
+        document.getElementById('priceBox').classList.add('hidden');
+        document.getElementById('submit').textContent = 'ثبت انتخاب';
+      }
 
       if(album.paid && selected.size){
         showDelivery();

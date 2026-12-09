@@ -4,14 +4,18 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
-import android.view.Gravity
+import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
 
 class SettingsActivity : Activity() {
 
@@ -21,6 +25,29 @@ class SettingsActivity : Activity() {
         return t
     }
 
+    private fun checkBox(content: String, checked: Boolean): CheckBox {
+        val c = CheckBox(this)
+        c.text = content
+        c.isChecked = checked
+        c.textSize = 15f
+        c.setTextColor(Ui.cText)
+        return c
+    }
+
+    private fun EditText.onChange(cb: () -> Unit) {
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { cb() }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+    }
+
+    private fun toLongSafe(s: String): Long =
+        AppSettings.normalizeDigits(s).filter { it.isDigit() }.toLongOrNull() ?: 0L
+
+    private fun toIntSafe(s: String): Int =
+        AppSettings.normalizeDigits(s).filter { it.isDigit() }.toIntOrNull() ?: 0
+
     private fun openSettings(action: String, failMessage: String) {
         try {
             startActivity(Intent(action))
@@ -28,6 +55,8 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, failMessage, Toast.LENGTH_LONG).show()
         }
     }
+
+    private fun money(v: Long): String = String.format(Locale.US, "%,d", v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,20 +114,97 @@ class SettingsActivity : Activity() {
         payCard.addView(cardOwner)
         root.addView(payCard)
 
-        // ----- قیمت‌ها -----
+        val pr = AppSettings.pricing(this)
+
+        // ----- نمایش قیمت به مشتری -----
+        val showCard = Ui.cardBox(this)
+        showCard.addView(Ui.label(this, "نمایش قیمت به مشتری", 18f, Ui.cText, true))
+        showCard.addView(
+            note("اگر تیک بزنی، هیچ قیمت یا تخفیفی روی صفحهٔ مشتری دیده نمی‌شود (نه عدد، نه پیام تخفیف) و سرور اصلاً قیمتی نمی‌فرستد. مبلغ فقط روی گوشی خودت نمایش داده می‌شود و خودت به مشتری می‌گویی.")
+        )
+        val hidePrices = checkBox("قیمت را به مشتری نشان نده", AppSettings.hidePrices(this))
+        showCard.addView(hidePrices)
+        root.addView(showCard)
+
+        // ----- قیمت هر عکس -----
         val priceCard = Ui.cardBox(this)
-        priceCard.addView(Ui.label(this, "قیمت‌ها (تومان)", 18f, Ui.cText, true))
+        priceCard.addView(Ui.label(this, "قیمت هر عکس (تومان)", 18f, Ui.cText, true))
         priceCard.addView(
-            note("هر خط: تعداد عکس = مبلغ کل. مثال: 3=300000 یعنی با انتخاب ۳ عکس (تا قبل از ردیف بعدی) مبلغ کل ۳۰۰٬۰۰۰ تومان. بیشتر از آخرین ردیف هم همان مبلغ آخر حساب می‌شود.")
+            note("هر عکسی که مشتری انتخاب کند، این مبلغ به جمع اضافه می‌شود. مثلاً با ۳۰۰٬۰۰۰: یک عکس ۳۰۰٬۰۰۰، دو عکس ۶۰۰٬۰۰۰، سه عکس ۹۰۰٬۰۰۰ و همین‌طور ادامه.")
         )
-        val tiers: EditText = Ui.field(
-            this, "هر خط: تعداد=مبلغ", AppSettings.tiersText(this),
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        val perPhoto: EditText = Ui.field(
+            this, "مثلاً 300000",
+            if (pr.perPhoto > 0) pr.perPhoto.toString() else "",
+            InputType.TYPE_CLASS_NUMBER
         )
-        tiers.minLines = 4
-        tiers.gravity = Gravity.TOP or Gravity.START
-        priceCard.addView(tiers)
+        priceCard.addView(perPhoto)
         root.addView(priceCard)
+
+        // ----- تخفیف / عکس رایگان -----
+        val bonusCard = Ui.cardBox(this)
+        bonusCard.addView(Ui.label(this, "تخفیف (عکس رایگان)", 18f, Ui.cText, true))
+        bonusCard.addView(
+            note("به ازای هر N عکسی که مشتری انتخاب کند، M عکس رایگان می‌شود. مثلاً N=3 و M=1: از هر ۳ عکس، قیمت یکی حساب نمی‌شود. اگر می‌خواهی «۳ تا بخر، ۱ تا رایگان بگیر» باشد، N را ۴ بگذار.")
+        )
+        val bonusOn = checkBox("تخفیف فعال باشد", pr.bonusOn)
+        val every: EditText = Ui.field(
+            this, "به ازای هر چند عکس؟ (مثلاً 3)", pr.every.toString(), InputType.TYPE_CLASS_NUMBER
+        )
+        val free: EditText = Ui.field(
+            this, "چند عکس رایگان؟ (مثلاً 1)", pr.free.toString(), InputType.TYPE_CLASS_NUMBER
+        )
+        every.isEnabled = pr.bonusOn
+        free.isEnabled = pr.bonusOn
+
+        val preview = Ui.label(this, "", 14f, Ui.cText)
+        preview.background = Ui.shape(this, Ui.cBg, 10)
+        val pp = Ui.dp(this, 12)
+        preview.setPadding(pp, pp, pp, pp)
+        val plp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        plp.topMargin = Ui.dp(this, 12)
+        preview.layoutParams = plp
+
+        bonusCard.addView(bonusOn)
+        bonusCard.addView(every)
+        bonusCard.addView(free)
+        bonusCard.addView(preview)
+        root.addView(bonusCard)
+
+        fun currentPricing(): Pricing = Pricing(
+            toLongSafe(perPhoto.text.toString()),
+            bonusOn.isChecked,
+            toIntSafe(every.text.toString()),
+            toIntSafe(free.text.toString())
+        )
+
+        fun bonusValid(p: Pricing): Boolean = p.every >= 2 && p.free >= 1 && p.free < p.every
+
+        fun refreshPreview() {
+            val p = currentPricing()
+            if (p.bonusOn && !bonusValid(p)) {
+                preview.text = "⚠ تعداد عکس رایگان باید کمتر از تعداد گروه باشد (و گروه حداقل ۲)."
+                return
+            }
+            val samples = if (p.bonusOn) listOf(1, p.every, p.every * 2) else listOf(1, 2, 3)
+            val lines = samples.joinToString("\n") { n ->
+                val f = AppSettings.calcFree(p, n)
+                val extra = if (f > 0) " (شامل $f عکس رایگان)" else ""
+                "$n عکس$extra  ←  ${money(AppSettings.calcPrice(p, n))} تومان"
+            }
+            preview.text = "مثال:\n$lines"
+        }
+
+        perPhoto.onChange { refreshPreview() }
+        every.onChange { refreshPreview() }
+        free.onChange { refreshPreview() }
+        bonusOn.setOnCheckedChangeListener { _, checked ->
+            every.isEnabled = checked
+            free.isEnabled = checked
+            refreshPreview()
+        }
+        refreshPreview()
 
         // ----- پایداری -----
         val stableCard = Ui.cardBox(this)
@@ -122,9 +228,9 @@ class SettingsActivity : Activity() {
 
         saveButton.setOnClickListener {
             val pass = wifiPassword.text.toString()
-            val tiersText = AppSettings.normalizeDigits(tiers.text.toString())
             val digits = AppSettings.normalizeDigits(cardNumber.text.toString())
                 .filter { it.isDigit() }
+            val p = currentPricing()
 
             if (pass.isNotEmpty() && pass.length < 8) {
                 Toast.makeText(this, "رمز هات‌اسپات باید حداقل ۸ حرف باشد.", Toast.LENGTH_LONG).show()
@@ -134,10 +240,18 @@ class SettingsActivity : Activity() {
                 Toast.makeText(this, "شماره کارت درست نیست (معمولاً ۱۶ رقم).", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            if (AppSettings.parseTiers(tiersText) == null) {
+            if (!hidePrices.isChecked && p.perPhoto <= 0L) {
                 Toast.makeText(
                     this,
-                    "قیمت‌ها درست نیست. هر خط باید مثل 3=300000 باشد.",
+                    "قیمت هر عکس را وارد کن، یا تیک «قیمت را به مشتری نشان نده» را بزن.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
+            if (p.bonusOn && !bonusValid(p)) {
+                Toast.makeText(
+                    this,
+                    "عدد تخفیف درست نیست: تعداد رایگان باید کمتر از تعداد گروه باشد.",
                     Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
@@ -149,7 +263,8 @@ class SettingsActivity : Activity() {
                 pass,
                 digits,
                 cardOwner.text.toString().trim(),
-                tiersText
+                hidePrices.isChecked,
+                p
             )
             Toast.makeText(this, "ذخیره شد ✓", Toast.LENGTH_SHORT).show()
             finish()

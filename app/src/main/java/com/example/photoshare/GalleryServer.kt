@@ -73,17 +73,25 @@ class GalleryServer(private val appContext: Context) {
                                     .put("url", "/thumb/$token/$id")
                             )
                         }
-                        val tiers = JSONObject()
-                        for ((count, price) in AppSettings.priceTiers(appContext)) {
-                            tiers.put(count.toString(), price)
-                        }
+
                         val album = JSONObject()
                             .put("photos", photos)
-                            .put("priceTiers", tiers)
                             .put("cardNumber", AppSettings.cardNumber(appContext))
                             .put("cardOwner", AppSettings.cardOwner(appContext))
                             .put("selected", JSONArray(AlbumStore.loadSelection(appContext, token)))
                             .put("paid", AlbumStore.isPaid(appContext, token))
+                        // اگر عکاس «قیمت را نشان نده» زده باشد، هیچ قیمتی ارسال نمی‌شود
+                        if (!AppSettings.hidePrices(appContext)) {
+                            val p = AppSettings.pricing(appContext)
+                            album.put(
+                                "pricing",
+                                JSONObject()
+                                    .put("perPhoto", p.perPhoto)
+                                    .put("bonusOn", p.bonusOn)
+                                    .put("every", p.every)
+                                    .put("free", p.free)
+                            )
+                        }
                         call.respondText(album.toString(), ContentType.Application.Json)
                     }
 

@@ -3,23 +3,23 @@ package com.example.photoshare
 import android.content.Context
 import java.security.SecureRandom
 
-object AppSettings {
+// قیمت‌گذاری: قیمت هر عکس + تخفیف اختیاری
+// (به ازای هر [every] عکس انتخاب‌شده، [free] عکس رایگان)
+data class Pricing(val perPhoto: Long, val bonusOn: Boolean, val every: Int, val free: Int)
 
-    const val DEFAULT_TIERS = "1=150000\n3=300000\n6=450000"
+object AppSettings {
 
     private fun prefs(context: Context) =
         context.getSharedPreferences("photoshare", Context.MODE_PRIVATE)
 
     // ---------- توکن مشتری ----------
 
-    // یک توکن تصادفی ۲۴ حرفی که حدس زدنش عملاً غیرممکن است
     private fun randomToken(): String {
         val bytes = ByteArray(12)
         SecureRandom().nextBytes(bytes)
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    // توکن آلبوم مشتری فعلی. اگر هنوز نباشد، یکی می‌سازد.
     @Synchronized
     fun currentToken(context: Context): String {
         val p = prefs(context)
@@ -30,7 +30,6 @@ object AppSettings {
         return t
     }
 
-    // شروع مشتری جدید: توکن قبلی از کار می‌افتد
     @Synchronized
     fun startNewToken(context: Context): String {
         val t = randomToken()
@@ -52,8 +51,19 @@ object AppSettings {
     fun cardOwner(context: Context): String =
         prefs(context).getString("cardOwner", "") ?: ""
 
-    fun tiersText(context: Context): String =
-        prefs(context).getString("tiers", DEFAULT_TIERS) ?: DEFAULT_TIERS
+    // آیا قیمت به مشتری نشان داده نشود؟
+    fun hidePrices(context: Context): Boolean =
+        prefs(context).getBoolean("hidePrices", false)
+
+    fun pricing(context: Context): Pricing {
+        val p = prefs(context)
+        return Pricing(
+            perPhoto = p.getLong("pricePerPhoto", 150000L),
+            bonusOn = p.getBoolean("bonusOn", false),
+            every = p.getInt("bonusEvery", 3),
+            free = p.getInt("bonusFree", 1)
+        )
+    }
 
     fun save(
         context: Context,
@@ -61,18 +71,23 @@ object AppSettings {
         wifiPassword: String,
         cardDigits: String,
         cardOwner: String,
-        tiersText: String
+        hidePrices: Boolean,
+        pricing: Pricing
     ) {
         prefs(context).edit()
             .putString("wifiName", wifiName)
             .putString("wifiPassword", wifiPassword)
             .putString("cardNumber", cardDigits.chunked(4).joinToString(" "))
             .putString("cardOwner", cardOwner)
-            .putString("tiers", tiersText)
+            .putBoolean("hidePrices", hidePrices)
+            .putLong("pricePerPhoto", pricing.perPhoto)
+            .putBoolean("bonusOn", pricing.bonusOn)
+            .putInt("bonusEvery", pricing.every)
+            .putInt("bonusFree", pricing.free)
             .apply()
     }
 
-    // ---------- قیمت‌ها ----------
+    // ---------- محاسبهٔ قیمت ----------
 
     // ارقام فارسی و عربی را به انگلیسی تبدیل می‌کند
     fun normalizeDigits(s: String): String {
@@ -87,35 +102,21 @@ object AppSettings {
         return sb.toString()
     }
 
-    // هر خط: تعداد=مبلغ . اگر متن اشتباه باشد null برمی‌گرداند
-    fun parseTiers(text: String): Map<Int, Long>? {
-        val map = sortedMapOf<Int, Long>()
-        for (line in normalizeDigits(text).lines()) {
-            val l = line.trim()
-            if (l.isEmpty()) continue
-            val parts = l.split(Regex("[=:]"))
-            if (parts.size != 2) return null
-            val count = parts[0].trim().toIntOrNull() ?: return null
-            val price = parts[1].trim()
-                .replace(",", "").replace("٬", "").replace("،", "")
-                .toLongOrNull() ?: return null
-            if (count <= 0 || price < 0) return null
-            map[count] = price
-        }
-        return if (map.isEmpty()) null else map
+    // تعداد عکس‌های رایگان برای n عکس انتخاب‌شده
+    fun calcFree(p: Pricing, n: Int): Int {
+        if (n <= 0 || !p.bonusOn) return 0
+        if (p.every < 2 || p.free < 1 || p.free >= p.every) return 0
+        return (n / p.every) * p.free
     }
 
-    fun priceTiers(context: Context): Map<Int, Long> =
-        parseTiers(tiersText(context)) ?: parseTiers(DEFAULT_TIERS)!!
-
-    // مبلغ کل برای این تعداد عکس
-    fun priceFor(context: Context, count: Int): Long {
-        if (count <= 0) return 0L
-        val tiers = priceTiers(context)
-        var p = tiers.values.first()
-        for ((n, price) in tiers) {
-            if (count >= n) p = price
-        }
-        return p
+    // مبلغ کل برای n عکس
+    fun calcPrice(p: Pricing, n: Int): Long {
+        if (n <= 0) return 0L
+        val payable = maxOf(0, n - calcFree(p, n))
+        return payable.toLong() * p.perPhoto
     }
+
+    fun freeCount(context: Context, count: Int): Int = calcFree(pricing(context), count)
+
+    fun priceFor(context: Context, count: Int): Long = calcPrice(pricing(context), count)
 }

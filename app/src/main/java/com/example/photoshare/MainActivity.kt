@@ -184,11 +184,21 @@ class MainActivity : Activity() {
             return
         }
 
-        val priceText = String.format(Locale.US, "%,d", AppSettings.priceFor(this, ids.size))
-        selInfo.text = if (paid) {
-            "✅ پرداخت تأیید شد و عکس‌ها برای مشتری باز شد.\n${ids.size} عکس · $priceText تومان"
+        val n = ids.size
+        val pr = AppSettings.pricing(this)
+        val freeN = AppSettings.freeCount(this, n)
+        val total = String.format(Locale.US, "%,d", AppSettings.priceFor(this, n))
+        val priceLine = if (pr.perPhoto <= 0L) {
+            "مبلغ: تعیین نشده (قیمت را در ⚙ تنظیمات وارد کن)"
         } else {
-            "مشتری ${ids.size} عکس انتخاب کرده است.\nمبلغ: $priceText تومان\nبعد از دریافت پول، تأیید کن."
+            "مبلغ: $total تومان" + if (freeN > 0) " (شامل $freeN عکس رایگان 🎁)" else ""
+        }
+        val hiddenNote =
+            if (AppSettings.hidePrices(this)) "\n(قیمت به مشتری نمایش داده نمی‌شود)" else ""
+        selInfo.text = if (paid) {
+            "✅ پرداخت تأیید شد و عکس‌ها برای مشتری باز شد.\n$n عکس\n$priceLine"
+        } else {
+            "مشتری $n عکس انتخاب کرده است.\n$priceLine$hiddenNote\nبعد از دریافت پول، تأیید کن."
         }
         confirmButton.visibility = if (paid) View.GONE else View.VISIBLE
         resetButton.visibility = View.VISIBLE
