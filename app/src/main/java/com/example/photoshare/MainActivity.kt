@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -28,17 +30,18 @@ class MainActivity : Activity() {
 
     private val pickPhotos = 1001
 
-    // سرور حالا داخل GalleryService اجرا می‌شود؛ اینجا فقط وضعیتش را نشان می‌دهیم
+    // سرور داخل GalleryService اجرا می‌شود؛ اینجا فقط وضعیتش را نشان می‌دهیم
     private var serverOn = false
     private var albumUrl: String? = null
     private var showingWifi = true
 
-    private lateinit var setupHint: TextView
-    private lateinit var photoInfo: TextView
+    private lateinit var warnCard: LinearLayout
+    private lateinit var statusPill: TextView
     private lateinit var startButton: Button
     private lateinit var qr: ImageView
     private lateinit var caption: TextView
     private lateinit var switchButton: Button
+    private lateinit var photoInfo: TextView
     private lateinit var selInfo: TextView
     private lateinit var thumbRow: LinearLayout
     private lateinit var confirmButton: Button
@@ -58,12 +61,13 @@ class MainActivity : Activity() {
     private fun token(): String = AppSettings.currentToken(this)
 
     private fun refreshPhotoCount() {
-        photoInfo.text = "تعداد عکس‌های آلبوم: ${AlbumStore.listIds(this, token()).size}"
+        val n = AlbumStore.listIds(this, token()).size
+        photoInfo.text = "تعداد عکس‌ها: $n"
     }
 
     private fun refreshSetupHint() {
         val missing = AppSettings.wifiName(this).isEmpty()
-        setupHint.visibility = if (missing) View.VISIBLE else View.GONE
+        warnCard.visibility = if (missing) View.VISIBLE else View.GONE
     }
 
     private fun askNotificationPermission() {
@@ -80,8 +84,22 @@ class MainActivity : Activity() {
         albumUrl = if (ip == null) null else "http://$ip:8080/a/${token()}"
     }
 
+    private fun setQr(bmp: Bitmap?) {
+        if (bmp == null) {
+            qr.setImageDrawable(null)
+            qr.visibility = View.GONE
+        } else {
+            qr.setImageBitmap(bmp)
+            qr.visibility = View.VISIBLE
+        }
+    }
+
+    private fun setCaption(content: String) {
+        caption.text = content
+        caption.visibility = if (content.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     // وضعیت واقعی سرویس را با صفحه هماهنگ می‌کند
-    // (مثلاً اگر عکاس از اعلان «خاموش کردن» را زد، یا هات‌اسپات تازه روشن شد)
     private fun syncServerState() {
         val actual = GalleryService.running
         var changed = false
@@ -97,13 +115,18 @@ class MainActivity : Activity() {
     }
 
     private fun updateServerUi() {
-        startButton.text = if (serverOn) "خاموش کردن سرور" else "روشن کردن سرور"
         if (serverOn) {
+            Ui.setPill(this, statusPill, "● روشن", Color.parseColor("#DDF3E4"), Ui.cGreen)
+            startButton.text = "خاموش کردن سرور"
+            Ui.style(this, startButton, Ui.Kind.DANGER)
             showCurrent()
         } else {
+            Ui.setPill(this, statusPill, "○ خاموش", Color.parseColor("#E8EAF0"), Ui.cSub)
+            startButton.text = "روشن کردن سرور"
+            Ui.style(this, startButton, Ui.Kind.GREEN)
             albumUrl = null
-            qr.setImageDrawable(null)
-            caption.text = ""
+            setQr(null)
+            setCaption("")
             switchButton.visibility = View.GONE
         }
     }
@@ -112,9 +135,9 @@ class MainActivity : Activity() {
     private fun showCurrent() {
         val url = albumUrl
         if (url == null) {
-            qr.setImageDrawable(null)
+            setQr(null)
             switchButton.visibility = View.GONE
-            caption.text = if (serverOn) "آدرس پیدا نشد. اول هات‌اسپات را روشن کن." else ""
+            setCaption(if (serverOn) "آدرس پیدا نشد. اول هات‌اسپات را روشن کن." else "")
             return
         }
         val ssid = AppSettings.wifiName(this)
@@ -123,16 +146,18 @@ class MainActivity : Activity() {
         switchButton.visibility = if (hasWifi) View.VISIBLE else View.GONE
 
         if (showingWifi) {
-            qr.setImageBitmap(makeQr(wifiQrText(ssid, AppSettings.wifiPassword(this))))
-            caption.text = "مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود"
+            setQr(makeQr(wifiQrText(ssid, AppSettings.wifiPassword(this))))
+            setCaption("مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود")
             switchButton.text = "مرحله ۲: نمایش QR آلبوم"
         } else {
-            qr.setImageBitmap(makeQr(url))
-            caption.text = if (hasWifi) {
-                "مرحله ۲: اسکن برای دیدن آلبوم\n$url"
-            } else {
-                "اسکن برای دیدن آلبوم\n$url\n(برای اتصال خودکار به وای‌فای، از ⚙ تنظیمات نام و رمز هات‌اسپات را وارد کن.)"
-            }
+            setQr(makeQr(url))
+            setCaption(
+                if (hasWifi) {
+                    "مرحله ۲: اسکن برای دیدن آلبوم\n$url"
+                } else {
+                    "اسکن برای دیدن آلبوم\n$url\n(برای اتصال خودکار به وای‌فای، از ⚙ تنظیمات نام و رمز هات‌اسپات را وارد کن.)"
+                }
+            )
             switchButton.text = "برگشت به QR وای‌فای"
         }
     }
@@ -174,8 +199,10 @@ class MainActivity : Activity() {
             val iv = ImageView(this)
             iv.setImageBitmap(bmp)
             iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            val lp = LinearLayout.LayoutParams(220, 293)
-            lp.setMargins(6, 0, 6, 0)
+            iv.background = Ui.shape(this, Ui.cBg, 10)
+            iv.clipToOutline = true
+            val lp = LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 112))
+            lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0)
             iv.layoutParams = lp
             thumbRow.addView(iv)
         }
@@ -183,79 +210,127 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Ui.setupWindow(this)
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(48, 48, 48, 48)
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        Ui.applyInsets(root, Ui.dp(this, 16))
+
+        // ----- هدر -----
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        val hlp = LinearLayout.LayoutParams(match, wrap)
+        hlp.bottomMargin = Ui.dp(this, 12)
+        header.layoutParams = hlp
+
+        val titleBox = LinearLayout(this)
+        titleBox.orientation = LinearLayout.VERTICAL
+        titleBox.addView(Ui.label(this, "PhotoShare", 26f, Ui.cText, true))
+        titleBox.addView(Ui.label(this, "نمایش و فروش عکس به مشتری", 13f, Ui.cSub))
+        header.addView(titleBox, LinearLayout.LayoutParams(0, wrap, 1f))
+
+        val gear = Ui.iconButton(this, "⚙")
+        header.addView(gear)
+        root.addView(header)
+
+        // ----- کارت راهنمای شروع (فقط اگر تنظیمات پر نشده) -----
+        warnCard = Ui.cardBox(this, Ui.cWarnBg)
+        warnCard.elevation = 0f
+        warnCard.addView(
+            Ui.label(
+                this,
+                "قبل از شروع، نام و رمز هات‌اسپات و شمارهٔ کارت را در تنظیمات وارد کن.",
+                14f,
+                Ui.cWarnText
+            )
+        )
+        val warnButton = Ui.button(this, "رفتن به تنظیمات", Ui.Kind.OUTLINE)
+        warnCard.addView(warnButton)
+        root.addView(warnCard)
+
+        // ----- کارت سرور -----
+        val serverCard = Ui.cardBox(this)
+        val serverRow = LinearLayout(this)
+        serverRow.orientation = LinearLayout.HORIZONTAL
+        serverRow.gravity = Gravity.CENTER_VERTICAL
+        serverRow.addView(
+            Ui.label(this, "سرور گالری", 18f, Ui.cText, true),
+            LinearLayout.LayoutParams(0, wrap, 1f)
+        )
+        statusPill = TextView(this)
+        serverRow.addView(statusPill)
+        serverCard.addView(serverRow)
+
+        startButton = Ui.button(this, "روشن کردن سرور", Ui.Kind.GREEN)
+        serverCard.addView(startButton)
+
+        qr = ImageView(this)
+        val qlp = LinearLayout.LayoutParams(Ui.dp(this, 260), Ui.dp(this, 260))
+        qlp.gravity = Gravity.CENTER_HORIZONTAL
+        qlp.topMargin = Ui.dp(this, 16)
+        qr.layoutParams = qlp
+        qr.visibility = View.GONE
+        serverCard.addView(qr)
+
+        caption = Ui.label(this, "", 14f, Ui.cSub)
+        caption.gravity = Gravity.CENTER
+        caption.setTextIsSelectable(true)
+        caption.setPadding(0, Ui.dp(this, 8), 0, 0)
+        caption.visibility = View.GONE
+        serverCard.addView(caption)
+
+        switchButton = Ui.button(this, "", Ui.Kind.OUTLINE)
+        switchButton.visibility = View.GONE
+        serverCard.addView(switchButton)
+        root.addView(serverCard)
+
+        // ----- کارت آلبوم -----
+        val albumCard = Ui.cardBox(this)
+        albumCard.addView(Ui.label(this, "آلبوم مشتری فعلی", 18f, Ui.cText, true))
+        photoInfo = Ui.label(this, "", 14f, Ui.cSub)
+        albumCard.addView(photoInfo)
+        val pickButton = Ui.button(this, "➕ افزودن عکس از گالری", Ui.Kind.PRIMARY)
+        albumCard.addView(pickButton)
+        val newCustomerButton = Ui.button(this, "🆕 مشتری جدید (پاک کردن آلبوم قبلی)", Ui.Kind.DANGER)
+        albumCard.addView(newCustomerButton)
+        root.addView(albumCard)
+
+        // ----- کارت انتخاب مشتری -----
+        val selCard = Ui.cardBox(this)
+        selCard.addView(Ui.label(this, "انتخاب مشتری", 18f, Ui.cText, true))
+        selInfo = Ui.label(this, "", 15f, Ui.cText)
+        selInfo.setPadding(0, Ui.dp(this, 4), 0, 0)
+        selCard.addView(selInfo)
+
+        thumbRow = LinearLayout(this)
+        thumbRow.orientation = LinearLayout.HORIZONTAL
+        val thumbScroll = HorizontalScrollView(this)
+        thumbScroll.isHorizontalScrollBarEnabled = false
+        thumbScroll.addView(thumbRow)
+        val tlp = LinearLayout.LayoutParams(match, wrap)
+        tlp.topMargin = Ui.dp(this, 8)
+        thumbScroll.layoutParams = tlp
+        selCard.addView(thumbScroll)
+
+        confirmButton = Ui.button(this, "✅ پرداخت تأیید شد، ارسال کن", Ui.Kind.GREEN)
+        confirmButton.visibility = View.GONE
+        selCard.addView(confirmButton)
+
+        resetButton = Ui.button(this, "پاک کردن انتخاب و پرداخت", Ui.Kind.OUTLINE)
+        resetButton.visibility = View.GONE
+        selCard.addView(resetButton)
+        root.addView(selCard)
+
+        // ----- رویدادها -----
+        gear.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
-
-        val settingsButton = Button(this).apply { text = "⚙ تنظیمات" }
-
-        val title = TextView(this).apply {
-            text = "سرور گالری"
-            textSize = 24f
-            gravity = Gravity.CENTER
-        }
-
-        setupHint = TextView(this).apply {
-            text = "برای شروع، از ⚙ تنظیمات نام و رمز هات‌اسپات و شمارهٔ کارت را وارد کن."
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 16)
-        }
-
-        photoInfo = TextView(this).apply {
-            textSize = 16f
-            gravity = Gravity.CENTER
-        }
-
-        val newCustomerButton = Button(this).apply {
-            text = "🆕 مشتری جدید (پاک کردن آلبوم قبلی)"
-        }
-        val pickButton = Button(this).apply { text = "افزودن عکس به آلبوم" }
-        startButton = Button(this).apply { text = "روشن کردن سرور" }
-
-        qr = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(700, 700)
-        }
-
-        caption = TextView(this).apply {
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextIsSelectable(true)
-        }
-
-        switchButton = Button(this).apply { visibility = View.GONE }
-
-        val selTitle = TextView(this).apply {
-            text = "— انتخاب مشتری —"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setPadding(0, 48, 0, 16)
-        }
-
-        selInfo = TextView(this).apply {
-            textSize = 16f
-            gravity = Gravity.CENTER
-        }
-
-        thumbRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val thumbScroll = HorizontalScrollView(this).apply { addView(thumbRow) }
-
-        confirmButton = Button(this).apply {
-            text = "پرداخت تأیید شد، ارسال کن"
-            visibility = View.GONE
-        }
-
-        resetButton = Button(this).apply {
-            text = "پاک کردن انتخاب و پرداخت"
-            visibility = View.GONE
-        }
-
-        settingsButton.setOnClickListener {
+        warnButton.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
@@ -342,24 +417,9 @@ class MainActivity : Activity() {
                 .show()
         }
 
-        layout.addView(settingsButton)
-        layout.addView(title)
-        layout.addView(setupHint)
-        layout.addView(photoInfo)
-        layout.addView(newCustomerButton)
-        layout.addView(pickButton)
-        layout.addView(startButton)
-        layout.addView(qr)
-        layout.addView(caption)
-        layout.addView(switchButton)
-        layout.addView(selTitle)
-        layout.addView(selInfo)
-        layout.addView(thumbScroll)
-        layout.addView(confirmButton)
-        layout.addView(resetButton)
-
         val scroll = ScrollView(this)
-        scroll.addView(layout)
+        scroll.setBackgroundColor(Ui.cBg)
+        scroll.addView(root)
         setContentView(scroll)
 
         // پاک کردن آلبوم‌های قدیمی که دیگر استفاده نمی‌شوند

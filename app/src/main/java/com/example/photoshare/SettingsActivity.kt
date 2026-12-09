@@ -5,8 +5,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -15,94 +15,110 @@ import android.widget.Toast
 
 class SettingsActivity : Activity() {
 
-    private fun label(content: String) = TextView(this).apply {
-        this.text = content
-        textSize = 18f
-        setPadding(0, 40, 0, 8)
+    private fun note(content: String): TextView {
+        val t = Ui.label(this, content, 13f, Ui.cSub)
+        t.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4))
+        return t
     }
 
-    private fun note(content: String) = TextView(this).apply {
-        this.text = content
-        textSize = 13f
-        setPadding(0, 0, 0, 8)
-    }
-
-    private fun field(hintText: String, value: String, type: Int) = EditText(this).apply {
-        this.hint = hintText
-        setText(value)
-        inputType = type
+    private fun openSettings(action: String, failMessage: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (e: Exception) {
+            Toast.makeText(this, failMessage, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Ui.setupWindow(this)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 96)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        Ui.applyInsets(root, Ui.dp(this, 16))
 
-        val title = TextView(this).apply {
-            text = "⚙ تنظیمات"
-            textSize = 24f
-        }
+        val title = Ui.label(this, "⚙ تنظیمات", 24f, Ui.cText, true)
+        title.setPadding(0, 0, 0, Ui.dp(this, 12))
+        root.addView(title)
 
-        // --- هات‌اسپات ---
-        val wifiName = field(
-            "نام هات‌اسپات",
-            AppSettings.wifiName(this),
-            InputType.TYPE_CLASS_TEXT
+        // ----- هات‌اسپات -----
+        val hotspotCard = Ui.cardBox(this)
+        hotspotCard.addView(Ui.label(this, "هات‌اسپات", 18f, Ui.cText, true))
+        hotspotCard.addView(
+            note("نام و رمز را دقیقاً مثل تنظیمات هات‌اسپات گوشی وارد کن (حروف بزرگ و کوچک مهم است). QR وای‌فای از همین‌ها ساخته می‌شود.")
         )
-        val wifiPassword = field(
-            "رمز هات‌اسپات (حداقل ۸ حرف)",
-            AppSettings.wifiPassword(this),
+        val wifiName: EditText = Ui.field(
+            this, "نام هات‌اسپات", AppSettings.wifiName(this), InputType.TYPE_CLASS_TEXT
+        )
+        val wifiPassword: EditText = Ui.field(
+            this, "رمز هات‌اسپات (حداقل ۸ حرف)", AppSettings.wifiPassword(this),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         )
-        val openHotspot = Button(this).apply { text = "باز کردن تنظیمات گوشی (برای دیدن نام و رمز)" }
+        hotspotCard.addView(wifiName)
+        hotspotCard.addView(wifiPassword)
+        val openHotspot = Ui.button(this, "باز کردن تنظیمات گوشی (برای دیدن نام و رمز)", Ui.Kind.OUTLINE)
         openHotspot.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-            } catch (e: Exception) {
-                Toast.makeText(
-                    this,
-                    "باز نشد. از تنظیمات گوشی، بخش هات‌اسپات را پیدا کن.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+            openSettings(
+                Settings.ACTION_WIRELESS_SETTINGS,
+                "باز نشد. از تنظیمات گوشی، بخش هات‌اسپات را پیدا کن."
+            )
         }
-        val batteryButton = Button(this).apply { text = "جلوگیری از بسته شدن برنامه (تنظیمات باتری)" }
-        batteryButton.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            } catch (e: Exception) {
-                Toast.makeText(
-                    this,
-                    "باز نشد. از تنظیمات گوشی، بخش باتری را پیدا کن.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-        // --- پرداخت ---
-        val cardNumber = field(
-            "شماره کارت",
+        hotspotCard.addView(openHotspot)
+        root.addView(hotspotCard)
+
+        // ----- پرداخت -----
+        val payCard = Ui.cardBox(this)
+        payCard.addView(Ui.label(this, "پرداخت", 18f, Ui.cText, true))
+        payCard.addView(
+            note("این‌ها روی صفحهٔ مشتری نمایش داده می‌شود. اگر شماره کارت را خالی بگذاری، به مشتری گفته می‌شود روش پرداخت را از تو بپرسد.")
+        )
+        val cardNumber: EditText = Ui.field(
+            this, "شماره کارت",
             AppSettings.cardNumber(this).filter { it.isDigit() },
             InputType.TYPE_CLASS_NUMBER
         )
-        val cardOwner = field(
-            "نام صاحب کارت",
-            AppSettings.cardOwner(this),
-            InputType.TYPE_CLASS_TEXT
+        val cardOwner: EditText = Ui.field(
+            this, "نام صاحب کارت", AppSettings.cardOwner(this), InputType.TYPE_CLASS_TEXT
         )
+        payCard.addView(cardNumber)
+        payCard.addView(cardOwner)
+        root.addView(payCard)
 
-        // --- قیمت‌ها ---
-        val tiers = field(
-            "هر خط: تعداد=مبلغ",
-            AppSettings.tiersText(this),
+        // ----- قیمت‌ها -----
+        val priceCard = Ui.cardBox(this)
+        priceCard.addView(Ui.label(this, "قیمت‌ها (تومان)", 18f, Ui.cText, true))
+        priceCard.addView(
+            note("هر خط: تعداد عکس = مبلغ کل. مثال: 3=300000 یعنی با انتخاب ۳ عکس (تا قبل از ردیف بعدی) مبلغ کل ۳۰۰٬۰۰۰ تومان. بیشتر از آخرین ردیف هم همان مبلغ آخر حساب می‌شود.")
+        )
+        val tiers: EditText = Ui.field(
+            this, "هر خط: تعداد=مبلغ", AppSettings.tiersText(this),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        ).apply { minLines = 4 }
+        )
+        tiers.minLines = 4
+        tiers.gravity = Gravity.TOP or Gravity.START
+        priceCard.addView(tiers)
+        root.addView(priceCard)
 
-        val saveButton = Button(this).apply { text = "ذخیره" }
-        val cancelButton = Button(this).apply { text = "بازگشت بدون ذخیره" }
+        // ----- پایداری -----
+        val stableCard = Ui.cardBox(this)
+        stableCard.addView(Ui.label(this, "پایداری سرور", 18f, Ui.cText, true))
+        stableCard.addView(
+            note("بعضی گوشی‌ها برای صرفه‌جویی باتری برنامه را می‌بندند. برنامه را از محدودیت باتری خارج کن (گزینهٔ «بدون محدودیت» یا «Unrestricted»).")
+        )
+        val batteryButton = Ui.button(this, "باز کردن تنظیمات باتری", Ui.Kind.OUTLINE)
+        batteryButton.setOnClickListener {
+            openSettings(
+                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                "باز نشد. از تنظیمات گوشی، بخش باتری را پیدا کن."
+            )
+        }
+        stableCard.addView(batteryButton)
+        root.addView(stableCard)
+
+        // ----- دکمه‌ها -----
+        val saveButton = Ui.button(this, "ذخیره", Ui.Kind.GREEN)
+        val cancelButton = Ui.button(this, "بازگشت بدون ذخیره", Ui.Kind.OUTLINE)
 
         saveButton.setOnClickListener {
             val pass = wifiPassword.text.toString()
@@ -138,31 +154,13 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, "ذخیره شد ✓", Toast.LENGTH_SHORT).show()
             finish()
         }
-
         cancelButton.setOnClickListener { finish() }
-
-        root.addView(title)
-
-        root.addView(label("هات‌اسپات"))
-        root.addView(note("نام و رمز را دقیقاً مثل تنظیمات هات‌اسپات گوشی وارد کن (حروف بزرگ و کوچک مهم است). QR وای‌فای از همین‌ها ساخته می‌شود."))
-        root.addView(wifiName)
-        root.addView(wifiPassword)
-        root.addView(openHotspot)
-        root.addView(batteryButton)
-
-        root.addView(label("پرداخت"))
-        root.addView(note("این‌ها روی صفحهٔ مشتری نمایش داده می‌شود. اگر شماره کارت را خالی بگذاری، به مشتری گفته می‌شود روش پرداخت را از تو بپرسد."))
-        root.addView(cardNumber)
-        root.addView(cardOwner)
-
-        root.addView(label("قیمت‌ها (تومان)"))
-        root.addView(note("هر خط: تعداد عکس = مبلغ کل. مثال: 3=300000 یعنی با انتخاب ۳ عکس (تا قبل از ردیف بعدی) مبلغ کل ۳۰۰٬۰۰۰ تومان. بیشتر از آخرین ردیف هم همان مبلغ آخر حساب می‌شود."))
-        root.addView(tiers)
 
         root.addView(saveButton)
         root.addView(cancelButton)
 
         val scroll = ScrollView(this)
+        scroll.setBackgroundColor(Ui.cBg)
         scroll.addView(root)
         setContentView(scroll)
     }
