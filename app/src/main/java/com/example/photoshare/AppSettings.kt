@@ -119,4 +119,20 @@ object AppSettings {
     fun freeCount(context: Context, count: Int): Int = calcFree(pricing(context), count)
 
     fun priceFor(context: Context, count: Int): Long = calcPrice(pricing(context), count)
+
+    // ---------- واترمارک ----------
+
+    // متنی که عکاس وارد کرده (ممکن است خالی باشد)
+    fun watermarkRaw(context: Context): String =
+        prefs(context).getString("watermark", "") ?: ""
+
+    // متنی که واقعاً روی عکس چاپ می‌شود
+    fun watermarkText(context: Context): String {
+        val t = watermarkRaw(context).trim()
+        return if (t.isEmpty()) "PHOTO PREVIEW" else t
+    }
+
+    fun saveWatermark(context: Context, text: String) {
+        prefs(context).edit().putString("watermark", text.trim()).apply()
+    }
 }

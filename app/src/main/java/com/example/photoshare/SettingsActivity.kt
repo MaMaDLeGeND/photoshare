@@ -114,6 +114,19 @@ class SettingsActivity : Activity() {
         payCard.addView(cardOwner)
         root.addView(payCard)
 
+        // ----- واترمارک -----
+        val wmCard = Ui.cardBox(this)
+        wmCard.addView(Ui.label(this, "واترمارک روی عکس‌ها", 18f, Ui.cText, true))
+        wmCard.addView(
+            note("آی‌دی یا نام استودیوی خودت را بنویس (مثلاً @my_studio). به‌جای عبارت پیش‌فرض، روی تمام پیش‌نمایش‌های مشتری چاپ می‌شود. اگر خالی بگذاری، PHOTO PREVIEW نوشته می‌شود. بعد از ذخیره، پیش‌نمایش‌های آلبوم فعلی دوباره ساخته می‌شود.")
+        )
+        val watermark: EditText = Ui.field(
+            this, "مثلاً @my_studio", AppSettings.watermarkRaw(this), InputType.TYPE_CLASS_TEXT
+        )
+        watermark.filters = arrayOf(android.text.InputFilter.LengthFilter(30))
+        wmCard.addView(watermark)
+        root.addView(wmCard)
+
         val pr = AppSettings.pricing(this)
 
         // ----- نمایش قیمت به مشتری -----
@@ -266,6 +279,15 @@ class SettingsActivity : Activity() {
                 hidePrices.isChecked,
                 p
             )
+            val newWatermark = watermark.text.toString().trim()
+            val oldWatermark = AppSettings.watermarkRaw(this)
+            AppSettings.saveWatermark(this, newWatermark)
+            if (newWatermark != oldWatermark) {
+                val app = applicationContext
+                Thread {
+                    AlbumStore.regeneratePreviews(app, AppSettings.currentToken(app))
+                }.start()
+            }
             Toast.makeText(this, "ذخیره شد ✓", Toast.LENGTH_SHORT).show()
             finish()
         }

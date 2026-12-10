@@ -22,6 +22,22 @@
         .card{direction:ltr;font-size:18px;letter-spacing:1px}
         .hidden{display:none}
 
+        /* محافظت ساده از پیش‌نمایش‌ها: جلوی ذخیره با نگه‌داشتن انگشت، کشیدن و انتخاب متن */
+        body.protect{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+        body.protect img{-webkit-touch-callout:none;-webkit-user-drag:none}
+        body.protect .card{-webkit-user-select:text;user-select:text}
+        @media print{body *{display:none !important}}
+
+        /* پیش‌نمایش سریع بعد از انتخاب */
+        #flashBox{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.72);z-index:90;
+                  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+        #flashBox.hidden{display:none}
+        #flashImg{max-width:84%;max-height:66%;border-radius:14px;border:3px solid #2ecc71;
+                  box-shadow:0 0 0 5px rgba(46,204,113,.25)}
+        #flashBadge{background:#2ecc71;color:#000;font-weight:bold;padding:8px 18px;
+                    border-radius:20px;font-size:16px}
+        #flashHint{font-size:12px;color:#ccc}
+
         /* نمای بزرگ عکس */
         #lb{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:100;
             display:flex;flex-direction:column}
@@ -53,7 +69,7 @@
                    border-radius:10px;margin-top:6px;text-decoration:none}
     </style>
 </head>
-<body>
+<body class="protect">
 <div class="grid" id="grid"></div>
 
 <!-- جلسه پایان یافته -->
@@ -101,6 +117,13 @@
     </div>
 </div>
 
+<!-- پیش‌نمایش سریع بعد از تیک -->
+<div id="flashBox" class="hidden">
+    <img id="flashImg" alt="">
+    <div id="flashBadge">✓ انتخاب شد</div>
+    <div id="flashHint">برای دیدن بزرگ‌تر روی عکس بزنید</div>
+</div>
+
 <!-- نمای بزرگ -->
 <div id="lb" class="hidden">
     <div class="lb-top">
@@ -124,6 +147,15 @@
     let showPrices = false;
 
     const fa = n => Number(n).toLocaleString('fa-IR');
+
+    /* ---------- محافظت ساده (فقط تا قبل از تحویل) ---------- */
+    // این‌ها فقط جلوی ذخیرهٔ ساده را می‌گیرند؛ اسکرین‌شات را نمی‌شود با مرورگر بست.
+    document.addEventListener('contextmenu', e=>{
+      if(document.body.classList.contains('protect')) e.preventDefault();
+    });
+    document.addEventListener('dragstart', e=>{
+      if(document.body.classList.contains('protect')) e.preventDefault();
+    });
 
     /* ---------- قیمت و تخفیف ---------- */
     function bonusActive(){
@@ -179,6 +211,30 @@
       selected.has(id) ? selected.delete(id) : selected.add(id);
       render();
     }
+
+    /* ---------- پیش‌نمایش سریع بعد از انتخاب ---------- */
+    const flashBox = document.getElementById('flashBox');
+    const flashImg = document.getElementById('flashImg');
+    let flashTimer = null, flashIdx = 0;
+
+    function hideFlash(){
+      if(flashTimer){ clearTimeout(flashTimer); flashTimer = null; }
+      flashBox.classList.add('hidden');
+    }
+
+    function showFlash(i){
+      flashIdx = i;
+      flashImg.src = album.photos[i].url;
+      flashBox.classList.remove('hidden');
+      if(flashTimer) clearTimeout(flashTimer);
+      flashTimer = setTimeout(hideFlash, 1500);
+    }
+
+    flashBox.addEventListener('click', e=>{
+      const openBig = (e.target === flashImg);
+      hideFlash();
+      if(openBig) openLB(flashIdx);
+    });
 
     /* ---------- نمای بزرگ ---------- */
     function applyT(){ lbImg.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; }
@@ -288,6 +344,7 @@
 
     function showEnded(){
       stopPolling();
+      hideFlash();
       lb.classList.add('hidden');
       document.getElementById('grid').classList.add('hidden');
       document.getElementById('delivery').classList.add('hidden');
@@ -338,6 +395,8 @@
 
     /* ---------- حالت تحویل ---------- */
     function showDelivery(){
+      // بعد از پرداخت، عکس‌های اصلی را باید بشود ذخیره کرد (مثلاً نگه‌داشتن انگشت در آیفون)
+      document.body.classList.remove('protect');
       document.getElementById('grid').classList.add('hidden');
       document.querySelector('.bar').classList.add('hidden');
       document.body.style.paddingBottom = '20px';
@@ -382,7 +441,13 @@
         d.dataset.id = p.id;
         d.innerHTML = `<img src="${p.url}" loading="lazy"><div class="tick">✓</div>`;
         d.querySelector('img').onclick = ()=>openLB(i);
-        d.querySelector('.tick').onclick = (e)=>{ e.stopPropagation(); toggle(p.id); };
+        d.querySelector('.tick').onclick = (e)=>{
+          e.stopPropagation();
+          const was = selected.has(p.id);
+          toggle(p.id);
+          // فقط وقتی «تازه انتخاب شد» پیش‌نمایش درشت نشان بده
+          if(!was && selected.has(p.id)) showFlash(i);
+        };
         grid.appendChild(d);
       });
       document.getElementById('card').textContent = album.cardNumber;

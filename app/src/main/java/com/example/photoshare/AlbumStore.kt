@@ -14,7 +14,6 @@ import java.io.File
 
 object AlbumStore {
 
-    private const val WATERMARK = "PHOTO PREVIEW"
     private const val PREVIEW_MAX_SIDE = 1280
 
     // فقط حرف، عدد، خط تیره و زیرخط (برای امنیت مسیر فایل‌ها)
@@ -39,10 +38,28 @@ object AlbumStore {
         val input = context.contentResolver.openInputStream(uri) ?: return
         input.use { src -> original.outputStream().use { out -> src.copyTo(out) } }
 
-        makePreview(original, File(dir(context, token, "previews"), "$id.jpg"))
+        makePreview(
+            original,
+            File(dir(context, token, "previews"), "$id.jpg"),
+            AppSettings.watermarkText(context)
+        )
     }
 
-    private fun makePreview(original: File, target: File) {
+    // ساخت دوبارهٔ همهٔ پیش‌نمایش‌های یک آلبوم (مثلاً وقتی واترمارک عوض شده)
+    fun regeneratePreviews(context: Context, token: String) {
+        val text = AppSettings.watermarkText(context)
+        val originals = dir(context, token, "originals").listFiles() ?: return
+        val previews = dir(context, token, "previews")
+        for (f in originals) {
+            try {
+                makePreview(f, File(previews, f.name), text)
+            } catch (e: Exception) {
+                // یک عکس خراب نباید بقیه را متوقف کند
+            }
+        }
+    }
+
+    private fun makePreview(original: File, target: File, text: String) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(original.path, bounds)
         var sample = 1
@@ -71,21 +88,31 @@ object AlbumStore {
         val base = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
         val result = base.copy(Bitmap.Config.ARGB_8888, true)
 
+        // ----- واترمارک: ۵ ردیف مورب و جابه‌جا -----
         val canvas = Canvas(result)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            alpha = 120
-            textSize = result.width / 9f
-            textAlign = Paint.Align.CENTER
-            setShadowLayer(6f, 0f, 0f, Color.BLACK)
-        }
-        val w = result.width / 2f
-        val h = result.height.toFloat()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = Color.WHITE
+        paint.alpha = 135
+        paint.textAlign = Paint.Align.CENTER
+        paint.setShadowLayer(6f, 0f, 0f, Color.BLACK)
+
+        // بزرگ‌ترین اندازه‌ای که متن در ۷۰٪ عرض عکس جا شود
+        paint.textSize = result.width / 9f
+        val textWidth = paint.measureText(text)
+        val maxWidth = result.width * 0.7f
+        if (textWidth > maxWidth) paint.textSize = paint.textSize * maxWidth / textWidth
+
+        val cx = result.width / 2f
+        val cy = result.height / 2f
+        val rows = 5
+        val offset = result.width * 0.14f
         canvas.save()
-        canvas.rotate(-30f, w, h / 2f)
-        canvas.drawText(WATERMARK, w, h * 0.25f, paint)
-        canvas.drawText(WATERMARK, w, h * 0.50f, paint)
-        canvas.drawText(WATERMARK, w, h * 0.75f, paint)
+        canvas.rotate(-30f, cx, cy)
+        for (i in 0 until rows) {
+            val y = result.height * (0.12f + 0.76f * i / (rows - 1))
+            val x = if (i % 2 == 0) cx - offset else cx + offset
+            canvas.drawText(text, x, y, paint)
+        }
         canvas.restore()
 
         target.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 80, it) }
