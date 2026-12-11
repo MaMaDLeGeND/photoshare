@@ -125,6 +125,41 @@ class SettingsActivity : Activity() {
         )
         watermark.filters = arrayOf(android.text.InputFilter.LengthFilter(30))
         wmCard.addView(watermark)
+
+        wmCard.addView(Ui.label(this, "محل واترمارک", 15f, Ui.cText, true))
+        wmCard.addView(
+            note("اسلایدر را حرکت بده تا هر سه واترمارک با هم به آن سمت بروند. چپ = ۲۰- (بالای عکس)، وسط = ۰، راست = ۲۰+ (پایین عکس). محل را طوری بگذار که روی صورت مشتری نیفتد. عکس زیر فقط نمونه است.")
+        )
+        val posLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
+        val posBar = android.widget.SeekBar(this)
+        posBar.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        posBar.max = 40
+        posBar.progress = AppSettings.watermarkPos(this) + 20
+        val posPreview = android.widget.ImageView(this)
+        val pvp = LinearLayout.LayoutParams(Ui.dp(this, 200), Ui.dp(this, 267))
+        pvp.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        pvp.topMargin = Ui.dp(this, 8)
+        posPreview.layoutParams = pvp
+
+        fun refreshPosPreview() {
+            val pos = posBar.progress - 20
+            val sign = if (pos > 0) "+" else ""
+            posLabel.text = "محل: $sign$pos"
+            val text = watermark.text.toString().trim().ifEmpty { "PHOTO PREVIEW" }
+            posPreview.setImageBitmap(Watermark.sample(text, pos))
+        }
+        posBar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                refreshPosPreview()
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        })
+        watermark.onChange { refreshPosPreview() }
+        wmCard.addView(posLabel)
+        wmCard.addView(posBar)
+        wmCard.addView(posPreview)
+        refreshPosPreview()
         root.addView(wmCard)
 
         val pr = AppSettings.pricing(this)
@@ -281,8 +316,11 @@ class SettingsActivity : Activity() {
             )
             val newWatermark = watermark.text.toString().trim()
             val oldWatermark = AppSettings.watermarkRaw(this)
+            val newPos = posBar.progress - 20
+            val oldPos = AppSettings.watermarkPos(this)
             AppSettings.saveWatermark(this, newWatermark)
-            if (newWatermark != oldWatermark) {
+            AppSettings.saveWatermarkPos(this, newPos)
+            if (newWatermark != oldWatermark || newPos != oldPos) {
                 val app = applicationContext
                 Thread {
                     AlbumStore.regeneratePreviews(app, AppSettings.currentToken(app))

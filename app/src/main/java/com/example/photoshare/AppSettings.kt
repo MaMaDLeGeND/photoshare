@@ -135,4 +135,12 @@ object AppSettings {
     fun saveWatermark(context: Context, text: String) {
         prefs(context).edit().putString("watermark", text.trim()).apply()
     }
+
+    // محل واترمارک: عدد از -20 (بالای عکس) تا +20 (پایین عکس)، 0 = وسط
+    fun watermarkPos(context: Context): Int =
+        prefs(context).getInt("watermarkPos", 15).coerceIn(-20, 20)
+
+    fun saveWatermarkPos(context: Context, pos: Int) {
+        prefs(context).edit().putInt("watermarkPos", pos.coerceIn(-20, 20)).apply()
+    }
 }

@@ -3,10 +3,7 @@ package com.example.photoshare
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
 import org.json.JSONArray
@@ -41,25 +38,27 @@ object AlbumStore {
         makePreview(
             original,
             File(dir(context, token, "previews"), "$id.jpg"),
-            AppSettings.watermarkText(context)
+            AppSettings.watermarkText(context),
+            AppSettings.watermarkPos(context)
         )
     }
 
-    // ساخت دوبارهٔ همهٔ پیش‌نمایش‌های یک آلبوم (مثلاً وقتی واترمارک عوض شده)
+    // ساخت دوبارهٔ همهٔ پیش‌نمایش‌های یک آلبوم (وقتی متن یا محل واترمارک عوض شده)
     fun regeneratePreviews(context: Context, token: String) {
         val text = AppSettings.watermarkText(context)
+        val pos = AppSettings.watermarkPos(context)
         val originals = dir(context, token, "originals").listFiles() ?: return
         val previews = dir(context, token, "previews")
         for (f in originals) {
             try {
-                makePreview(f, File(previews, f.name), text)
+                makePreview(f, File(previews, f.name), text, pos)
             } catch (e: Exception) {
                 // یک عکس خراب نباید بقیه را متوقف کند
             }
         }
     }
 
-    private fun makePreview(original: File, target: File, text: String) {
+    private fun makePreview(original: File, target: File, text: String, pos: Int) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(original.path, bounds)
         var sample = 1
@@ -88,32 +87,7 @@ object AlbumStore {
         val base = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
         val result = base.copy(Bitmap.Config.ARGB_8888, true)
 
-        // ----- واترمارک: ۵ ردیف مورب و جابه‌جا -----
-        val canvas = Canvas(result)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = Color.WHITE
-        paint.alpha = 135
-        paint.textAlign = Paint.Align.CENTER
-        paint.setShadowLayer(6f, 0f, 0f, Color.BLACK)
-
-        // بزرگ‌ترین اندازه‌ای که متن در ۷۰٪ عرض عکس جا شود
-        paint.textSize = result.width / 9f
-        val textWidth = paint.measureText(text)
-        val maxWidth = result.width * 0.7f
-        if (textWidth > maxWidth) paint.textSize = paint.textSize * maxWidth / textWidth
-
-        val cx = result.width / 2f
-        val cy = result.height / 2f
-        val rows = 5
-        val offset = result.width * 0.14f
-        canvas.save()
-        canvas.rotate(-30f, cx, cy)
-        for (i in 0 until rows) {
-            val y = result.height * (0.12f + 0.76f * i / (rows - 1))
-            val x = if (i % 2 == 0) cx - offset else cx + offset
-            canvas.drawText(text, x, y, paint)
-        }
-        canvas.restore()
+        Watermark.draw(result, text, pos)
 
         target.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
