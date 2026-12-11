@@ -143,4 +143,33 @@ object AppSettings {
     fun saveWatermarkPos(context: Context, pos: Int) {
         prefs(context).edit().putInt("watermarkPos", pos.coerceIn(-20, 20)).apply()
     }
+
+    // ---------- ظاهر واترمارک ----------
+
+    fun watermarkCount(context: Context): Int =
+        prefs(context).getInt("watermarkCount", 3).coerceIn(1, 6)
+
+    fun watermarkSpacing(context: Context): Int =
+        prefs(context).getInt("watermarkSpacing", 3).coerceIn(0, 20)
+
+    // شفافیت به درصد: 10 (کم‌رنگ) تا 100 (پررنگ)
+    fun watermarkOpacity(context: Context): Int =
+        prefs(context).getInt("watermarkOpacity", 60).coerceIn(10, 100)
+
+    fun saveWatermarkStyle(context: Context, count: Int, spacing: Int, opacity: Int) {
+        prefs(context).edit()
+            .putInt("watermarkCount", count.coerceIn(1, 6))
+            .putInt("watermarkSpacing", spacing.coerceIn(0, 20))
+            .putInt("watermarkOpacity", opacity.coerceIn(10, 100))
+            .apply()
+    }
+
+    // همهٔ تنظیمات واترمارک یک‌جا
+    fun watermarkStyle(context: Context): WatermarkStyle = WatermarkStyle(
+        text = watermarkText(context),
+        pos = watermarkPos(context),
+        count = watermarkCount(context),
+        spacing = watermarkSpacing(context),
+        opacity = watermarkOpacity(context)
+    )
 }

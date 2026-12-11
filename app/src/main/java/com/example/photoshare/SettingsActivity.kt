@@ -126,40 +126,91 @@ class SettingsActivity : Activity() {
         watermark.filters = arrayOf(android.text.InputFilter.LengthFilter(30))
         wmCard.addView(watermark)
 
-        wmCard.addView(Ui.label(this, "محل واترمارک", 15f, Ui.cText, true))
+        wmCard.addView(Ui.label(this, "محل و ظاهر واترمارک", 15f, Ui.cText, true))
         wmCard.addView(
-            note("اسلایدر را حرکت بده تا هر سه واترمارک با هم به آن سمت بروند. چپ = ۲۰- (بالای عکس)، وسط = ۰، راست = ۲۰+ (پایین عکس). محل را طوری بگذار که روی صورت مشتری نیفتد. عکس زیر فقط نمونه است.")
+            note("با دستگیره‌ها محل، فاصله و شفافیت واترمارک را تنظیم کن؛ عکس نمونهٔ زیر فوراً عوض می‌شود. محل را طوری بگذار که روی صورت مشتری نیفتد.")
         )
+
+        fun slider(max: Int, progress: Int): android.widget.SeekBar {
+            val s = android.widget.SeekBar(this)
+            s.layoutDirection = View.LAYOUT_DIRECTION_LTR
+            s.max = max
+            s.progress = progress
+            return s
+        }
+
+        // تعداد واترمارک
+        wmCard.addView(Ui.label(this, "تعداد واترمارک", 14f, Ui.cSub))
+        val countSpinner = android.widget.Spinner(this)
+        countSpinner.adapter = android.widget.ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, (1..6).map { it.toString() }
+        )
+        countSpinner.setSelection(AppSettings.watermarkCount(this) - 1)
+        wmCard.addView(countSpinner)
+
+        // محل، فاصله، شفافیت
         val posLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
-        val posBar = android.widget.SeekBar(this)
-        posBar.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        posBar.max = 40
-        posBar.progress = AppSettings.watermarkPos(this) + 20
+        val posBar = slider(40, AppSettings.watermarkPos(this) + 20)
+        val spaceLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
+        val spaceBar = slider(20, AppSettings.watermarkSpacing(this))
+        val opacityLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
+        val opacityBar = slider(90, AppSettings.watermarkOpacity(this) - 10)
+        posLabel.setPadding(0, Ui.dp(this, 12), 0, 0)
+        spaceLabel.setPadding(0, Ui.dp(this, 12), 0, 0)
+        opacityLabel.setPadding(0, Ui.dp(this, 12), 0, 0)
+
         val posPreview = android.widget.ImageView(this)
         val pvp = LinearLayout.LayoutParams(Ui.dp(this, 200), Ui.dp(this, 267))
         pvp.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        pvp.topMargin = Ui.dp(this, 8)
+        pvp.topMargin = Ui.dp(this, 12)
         posPreview.layoutParams = pvp
 
-        fun refreshPosPreview() {
-            val pos = posBar.progress - 20
-            val sign = if (pos > 0) "+" else ""
-            posLabel.text = "محل: $sign$pos"
-            val text = watermark.text.toString().trim().ifEmpty { "PHOTO PREVIEW" }
-            posPreview.setImageBitmap(Watermark.sample(text, pos))
+        wmCard.addView(posLabel)
+        wmCard.addView(posBar)
+        wmCard.addView(spaceLabel)
+        wmCard.addView(spaceBar)
+        wmCard.addView(opacityLabel)
+        wmCard.addView(opacityBar)
+        wmCard.addView(posPreview)
+
+        fun currentStyle(): WatermarkStyle = WatermarkStyle(
+            watermark.text.toString().trim().ifEmpty { "PHOTO PREVIEW" },
+            posBar.progress - 20,
+            countSpinner.selectedItemPosition + 1,
+            spaceBar.progress,
+            opacityBar.progress + 10
+        )
+
+        fun refreshWm() {
+            val s = currentStyle()
+            val sign = if (s.pos > 0) "+" else ""
+            posLabel.text = "محل (بالا ← پایین): $sign${s.pos}"
+            spaceLabel.text = "فاصلهٔ واترمارک‌ها: ${s.spacing}"
+            opacityLabel.text = "شفافیت: ${s.opacity}٪"
+            posPreview.setImageBitmap(Watermark.sample(s))
         }
-        posBar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+
+        val seekListener = object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
-                refreshPosPreview()
+                refreshWm()
             }
             override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
-        })
-        watermark.onChange { refreshPosPreview() }
-        wmCard.addView(posLabel)
-        wmCard.addView(posBar)
-        wmCard.addView(posPreview)
-        refreshPosPreview()
+        }
+        posBar.setOnSeekBarChangeListener(seekListener)
+        spaceBar.setOnSeekBarChangeListener(seekListener)
+        opacityBar.setOnSeekBarChangeListener(seekListener)
+        countSpinner.onItemSelectedListener =
+            object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
+                ) {
+                    refreshWm()
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            }
+        watermark.onChange { refreshWm() }
+        refreshWm()
         root.addView(wmCard)
 
         val pr = AppSettings.pricing(this)
@@ -315,12 +366,19 @@ class SettingsActivity : Activity() {
                 p
             )
             val newWatermark = watermark.text.toString().trim()
-            val oldWatermark = AppSettings.watermarkRaw(this)
             val newPos = posBar.progress - 20
-            val oldPos = AppSettings.watermarkPos(this)
+            val newCount = countSpinner.selectedItemPosition + 1
+            val newSpacing = spaceBar.progress
+            val newOpacity = opacityBar.progress + 10
+            val changed = newWatermark != AppSettings.watermarkRaw(this) ||
+                    newPos != AppSettings.watermarkPos(this) ||
+                    newCount != AppSettings.watermarkCount(this) ||
+                    newSpacing != AppSettings.watermarkSpacing(this) ||
+                    newOpacity != AppSettings.watermarkOpacity(this)
             AppSettings.saveWatermark(this, newWatermark)
             AppSettings.saveWatermarkPos(this, newPos)
-            if (newWatermark != oldWatermark || newPos != oldPos) {
+            AppSettings.saveWatermarkStyle(this, newCount, newSpacing, newOpacity)
+            if (changed) {
                 val app = applicationContext
                 Thread {
                     AlbumStore.regeneratePreviews(app, AppSettings.currentToken(app))

@@ -21,8 +21,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
+
 
 class GalleryServer(private val appContext: Context) {
 
@@ -176,34 +175,7 @@ class GalleryServer(private val appContext: Context) {
                         }
                     }
 
-                    // همهٔ عکس‌های انتخاب‌شده در یک فایل ZIP
-                    get("/zip/{token}") {
-                        val token = call.parameters["token"] ?: ""
-                        if (!validToken(token)) {
-                            call.respond(HttpStatusCode.NotFound)
-                            return@get
-                        }
-                        if (!AlbumStore.isPaid(appContext, token)) {
-                            call.respond(HttpStatusCode.Forbidden)
-                            return@get
-                        }
-                        val files = AlbumStore.loadSelection(appContext, token)
-                            .mapNotNull { AlbumStore.originalFile(appContext, token, it) }
-                        call.response.header(
-                            HttpHeaders.ContentDisposition,
-                            "attachment; filename=\"photos.zip\""
-                        )
-                        call.respondOutputStream(ContentType.Application.Zip) {
-                            ZipOutputStream(this).use { zip ->
-                                zip.setLevel(0)
-                                files.forEachIndexed { i, f ->
-                                    zip.putNextEntry(ZipEntry("photo_${i + 1}.jpg"))
-                                    f.inputStream().use { it.copyTo(zip) }
-                                    zip.closeEntry()
-                                }
-                            }
-                        }
-                    }
+
                 }
             }.also { it.start(wait = false) }
         }.start()

@@ -38,27 +38,25 @@ object AlbumStore {
         makePreview(
             original,
             File(dir(context, token, "previews"), "$id.jpg"),
-            AppSettings.watermarkText(context),
-            AppSettings.watermarkPos(context)
+            AppSettings.watermarkStyle(context)
         )
     }
 
-    // ساخت دوبارهٔ همهٔ پیش‌نمایش‌های یک آلبوم (وقتی متن یا محل واترمارک عوض شده)
+    // ساخت دوبارهٔ همهٔ پیش‌نمایش‌های یک آلبوم (وقتی ظاهر واترمارک عوض شده)
     fun regeneratePreviews(context: Context, token: String) {
-        val text = AppSettings.watermarkText(context)
-        val pos = AppSettings.watermarkPos(context)
+        val style = AppSettings.watermarkStyle(context)
         val originals = dir(context, token, "originals").listFiles() ?: return
         val previews = dir(context, token, "previews")
         for (f in originals) {
             try {
-                makePreview(f, File(previews, f.name), text, pos)
+                makePreview(f, File(previews, f.name), style)
             } catch (e: Exception) {
                 // یک عکس خراب نباید بقیه را متوقف کند
             }
         }
     }
 
-    private fun makePreview(original: File, target: File, text: String, pos: Int) {
+    private fun makePreview(original: File, target: File, style: WatermarkStyle) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(original.path, bounds)
         var sample = 1
@@ -87,7 +85,7 @@ object AlbumStore {
         val base = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
         val result = base.copy(Bitmap.Config.ARGB_8888, true)
 
-        Watermark.draw(result, text, pos)
+        Watermark.draw(result, style)
 
         target.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 80, it) }
     }
