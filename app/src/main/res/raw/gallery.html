@@ -85,10 +85,10 @@
     <div class="dl-head">
         <h2>✅ پرداخت تأیید شد</h2>
         <p>عکس‌های شما آماده است.</p>
-        <a class="zip" id="dlAll" href="#">⬇ دانلود همهٔ عکس‌ها</a>
+        <a class="zip" id="dlAll" href="#">⬇ دانلود همهٔ عکس‌ها (ZIP)</a>
         <p class="tip">
             آیفون: روی عکس انگشت نگه دارید و «Add to Photos / افزودن به عکس‌ها» را بزنید.<br>
-            اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید.<br>
+            اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید یا همه را یکجا به‌صورت ZIP دانلود کنید.<br>
             عکس‌ها را همین حالا ذخیره کنید؛ بعد از پایان جلسه این صفحه بسته می‌شود.
         </p>
     </div>
@@ -400,25 +400,9 @@
       document.getElementById('grid').classList.add('hidden');
       document.querySelector('.bar').classList.add('hidden');
       document.body.style.paddingBottom = '20px';
-  const dlAll = document.getElementById('dlAll');
-  dlAll.onclick = async (e)=>{
-    e.preventDefault();
-    if(dlAll.dataset.busy) return;
-    dlAll.dataset.busy = '1';
-    const total = album.selected.length;
-    for(let i = 0; i < total; i++){
-      dlAll.textContent = `در حال دانلود ${fa(i + 1)} از ${fa(total)}...`;
-      const a = document.createElement('a');
-      a.href = `/original/${token}/${album.selected[i]}?dl=1`;
-      a.download = '';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      await new Promise(r => setTimeout(r, 900));
-    }
-    dlAll.textContent = '✓ همه دانلود شد؛ اگر بعضی عکس‌ها نیامد، دکمهٔ زیر هر عکس را بزنید';
-    delete dlAll.dataset.busy;
-  };
+      const dlAll = document.getElementById('dlAll');
+      dlAll.href = `/zip/${token}`;
+      dlAll.setAttribute('download', 'photos.zip');
       const list = document.getElementById('dlList');
       album.selected.forEach((id, i)=>{
         const d = document.createElement('div');

@@ -1,6 +1,7 @@
 package com.example.photoshare
 
 import android.content.Context
+import android.util.Log
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -21,6 +22,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 
 class GalleryServer(private val appContext: Context) {
@@ -139,6 +142,17 @@ class GalleryServer(private val appContext: Context) {
                                 for (i in 0 until arr.length()) ids.add(arr.getString(i))
                             }
                             AlbumStore.saveSelection(appContext, token, ids)
+                            val savedCount = AlbumStore.loadSelection(appContext, token).size
+                            // اعلان نباید هیچ‌وقت ثبت موفق انتخاب را خراب کند
+                            try {
+                                if (savedCount > 0) {
+                                    GalleryService.notifyCustomerPaying(appContext, savedCount)
+                                } else {
+                                    GalleryService.clearPaymentNotification(appContext)
+                                }
+                            } catch (e: Exception) {
+                                Log.e("PhotoShare", "payment notification failed", e)
+                            }
                             call.respond(HttpStatusCode.OK)
                         } catch (e: Exception) {
                             call.respond(HttpStatusCode.BadRequest)
@@ -172,6 +186,39 @@ class GalleryServer(private val appContext: Context) {
                         }
                         call.respondOutputStream(ContentType.Image.JPEG) {
                             file.inputStream().use { it.copyTo(this) }
+                        }
+                    }
+
+                    // دانلود همهٔ عکس‌های انتخاب‌شده در یک فایل ZIP
+                    get("/zip/{token}") {
+                        val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
+                        if (!AlbumStore.isPaid(appContext, token)) {
+                            call.respond(HttpStatusCode.Forbidden)
+                            return@get
+                        }
+                        val files = AlbumStore.loadSelection(appContext, token)
+                            .mapNotNull { AlbumStore.originalFile(appContext, token, it) }
+                        if (files.isEmpty()) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
+                        call.response.header(
+                            HttpHeaders.ContentDisposition,
+                            "attachment; filename=\"photos.zip\""
+                        )
+                        call.respondOutputStream(ContentType.Application.Zip) {
+                            ZipOutputStream(this).use { zip ->
+                                zip.setLevel(0)
+                                files.forEachIndexed { i, f ->
+                                    zip.putNextEntry(ZipEntry("photo_${i + 1}.jpg"))
+                                    f.inputStream().use { it.copyTo(zip) }
+                                    zip.closeEntry()
+                                }
+                            }
                         }
                     }
 

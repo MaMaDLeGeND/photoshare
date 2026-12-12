@@ -17,7 +17,6 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -37,15 +36,19 @@ class MainActivity : Activity() {
 
     private lateinit var warnCard: LinearLayout
     private lateinit var statusPill: TextView
-    private lateinit var startButton: Button
+    private lateinit var startButton: Ui.ActionButton
+    private lateinit var qrGlowBox: LinearLayout
     private lateinit var qr: ImageView
     private lateinit var caption: TextView
-    private lateinit var switchButton: Button
+    private lateinit var switchButton: Ui.ActionButton
+    private lateinit var photoCountVal: TextView
     private lateinit var photoInfo: TextView
+    private lateinit var selCountVal: TextView
+    private lateinit var selCountSub: TextView
     private lateinit var selInfo: TextView
     private lateinit var thumbRow: LinearLayout
-    private lateinit var confirmButton: Button
-    private lateinit var resetButton: Button
+    private lateinit var confirmButton: Ui.ActionButton
+    private lateinit var resetButton: Ui.ActionButton
     private var lastSelectionKey = ""
 
     private val handler = Handler(Looper.getMainLooper())
@@ -62,7 +65,8 @@ class MainActivity : Activity() {
 
     private fun refreshPhotoCount() {
         val n = AlbumStore.listIds(this, token()).size
-        photoInfo.text = "تعداد عکس‌ها: $n"
+        photoCountVal.text = n.toString()
+        photoInfo.text = "عکس در آلبوم"
     }
 
     private fun refreshSetupHint() {
@@ -87,10 +91,10 @@ class MainActivity : Activity() {
     private fun setQr(bmp: Bitmap?) {
         if (bmp == null) {
             qr.setImageDrawable(null)
-            qr.visibility = View.GONE
+            qrGlowBox.visibility = View.GONE
         } else {
             qr.setImageBitmap(bmp)
-            qr.visibility = View.VISIBLE
+            qrGlowBox.visibility = View.VISIBLE
         }
     }
 
@@ -116,14 +120,12 @@ class MainActivity : Activity() {
 
     private fun updateServerUi() {
         if (serverOn) {
-            Ui.setPill(this, statusPill, "● روشن", Color.parseColor("#DDF3E4"), Ui.cGreen)
-            startButton.text = "خاموش کردن سرور"
-            Ui.style(this, startButton, Ui.Kind.DANGER)
+            Ui.setPill(this, statusPill, "● روشن", Ui.cGreenSoft, Ui.cGreen, Color.parseColor("#245E3C"))
+            startButton.update("خاموش کردن سرور", Ui.Kind.DANGER, R.drawable.ic_power)
             showCurrent()
         } else {
-            Ui.setPill(this, statusPill, "○ خاموش", Color.parseColor("#E8EAF0"), Ui.cSub)
-            startButton.text = "روشن کردن سرور"
-            Ui.style(this, startButton, Ui.Kind.GREEN)
+            Ui.setPill(this, statusPill, "○ خاموش", Ui.cCardAlt, Ui.cSub, Ui.cStroke)
+            startButton.update("روشن کردن سرور", Ui.Kind.PRIMARY, R.drawable.ic_power)
             albumUrl = null
             setQr(null)
             setCaption("")
@@ -148,17 +150,17 @@ class MainActivity : Activity() {
         if (showingWifi) {
             setQr(makeQr(wifiQrText(ssid, AppSettings.wifiPassword(this))))
             setCaption("مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود")
-            switchButton.text = "مرحله ۲: نمایش QR آلبوم"
+            switchButton.update("مرحله ۲: نمایش QR آلبوم", Ui.Kind.OUTLINE, R.drawable.ic_qr)
         } else {
             setQr(makeQr(url))
             setCaption(
                 if (hasWifi) {
                     "مرحله ۲: اسکن برای دیدن آلبوم\n$url"
                 } else {
-                    "اسکن برای دیدن آلبوم\n$url\n(برای اتصال خودکار به وای‌فای، از ⚙ تنظیمات نام و رمز هات‌اسپات را وارد کن.)"
+                    "اسکن برای دیدن آلبوم\n$url\n(برای اتصال خودکار به وای‌فای، از تنظیمات نام و رمز هات‌اسپات را وارد کن.)"
                 }
             )
-            switchButton.text = "برگشت به QR وای‌فای"
+            switchButton.update("برگشت به QR وای‌فای", Ui.Kind.OUTLINE, R.drawable.ic_wifi)
         }
     }
 
@@ -177,7 +179,10 @@ class MainActivity : Activity() {
         lastSelectionKey = key
 
         thumbRow.removeAllViews()
+        selCountVal.text = ids.size.toString()
         if (ids.isEmpty()) {
+            selCountSub.text = "انتخاب مشتری"
+            selCountVal.setTextColor(Ui.cText)
             selInfo.text = "هنوز مشتری انتخابی ثبت نکرده است."
             confirmButton.visibility = View.GONE
             resetButton.visibility = View.GONE
@@ -185,11 +190,14 @@ class MainActivity : Activity() {
         }
 
         val n = ids.size
+        selCountVal.setTextColor(if (paid) Ui.cGreen else Ui.cAccentLight)
+        selCountSub.text = if (paid) "تأیید و ارسال‌شده" else "در انتظار تأیید"
+
         val pr = AppSettings.pricing(this)
         val freeN = AppSettings.freeCount(this, n)
         val total = String.format(Locale.US, "%,d", AppSettings.priceFor(this, n))
         val priceLine = if (pr.perPhoto <= 0L) {
-            "مبلغ: تعیین نشده (قیمت را در ⚙ تنظیمات وارد کن)"
+            "مبلغ: تعیین نشده (قیمت را در تنظیمات وارد کن)"
         } else {
             "مبلغ: $total تومان" + if (freeN > 0) " (شامل $freeN عکس رایگان 🎁)" else ""
         }
@@ -209,7 +217,7 @@ class MainActivity : Activity() {
             val iv = ImageView(this)
             iv.setImageBitmap(bmp)
             iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            iv.background = Ui.shape(this, Ui.cBg, 10)
+            iv.background = Ui.shape(this, Ui.cCardAlt, 12, Ui.cStroke)
             iv.clipToOutline = true
             val lp = LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 112))
             lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0)
@@ -230,91 +238,170 @@ class MainActivity : Activity() {
         root.layoutDirection = View.LAYOUT_DIRECTION_RTL
         Ui.applyInsets(root, Ui.dp(this, 16))
 
-        // ----- هدر -----
+        // ----- هدر ساده و خلوت -----
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
         val hlp = LinearLayout.LayoutParams(match, wrap)
-        hlp.bottomMargin = Ui.dp(this, 12)
+        hlp.bottomMargin = Ui.dp(this, 16)
         header.layoutParams = hlp
 
-        val titleBox = LinearLayout(this)
-        titleBox.orientation = LinearLayout.VERTICAL
-        titleBox.addView(Ui.label(this, "PhotoShare", 26f, Ui.cText, true))
-        titleBox.addView(Ui.label(this, "نمایش و فروش عکس به مشتری", 13f, Ui.cSub))
-        header.addView(titleBox, LinearLayout.LayoutParams(0, wrap, 1f))
+        header.addView(
+            Ui.label(this, "PhotoShare", 22f, Ui.cText, true),
+            LinearLayout.LayoutParams(0, wrap, 1f)
+        )
 
-        val gear = Ui.iconButton(this, "⚙")
+        val gear = Ui.iconCircleButton(this, R.drawable.ic_settings)
         header.addView(gear)
         root.addView(header)
 
         // ----- کارت راهنمای شروع (فقط اگر تنظیمات پر نشده) -----
-        warnCard = Ui.cardBox(this, Ui.cWarnBg)
+        warnCard = Ui.cardBox(this, Ui.cWarnBg, Ui.cWarnStroke)
         warnCard.elevation = 0f
         warnCard.addView(
-            Ui.label(
+            Ui.cardHeader(
                 this,
-                "قبل از شروع، نام و رمز هات‌اسپات و شمارهٔ کارت را در تنظیمات وارد کن.",
-                14f,
+                "تنظیمات اولیه کامل نیست",
+                R.drawable.ic_warning,
+                "قبل از شروع، نام و رمز هات‌اسپات و شماره کارت را وارد کن.",
+                Color.parseColor("#423015"),
                 Ui.cWarnText
             )
         )
-        val warnButton = Ui.button(this, "رفتن به تنظیمات", Ui.Kind.OUTLINE)
+        val warnButton = Ui.button(this, "رفتن به تنظیمات", Ui.Kind.OUTLINE, R.drawable.ic_settings)
         warnCard.addView(warnButton)
         root.addView(warnCard)
 
-        // ----- کارت سرور -----
+        // ----- کارت سرور و QR -----
         val serverCard = Ui.cardBox(this)
         val serverRow = LinearLayout(this)
         serverRow.orientation = LinearLayout.HORIZONTAL
         serverRow.gravity = Gravity.CENTER_VERTICAL
+
+        val wifiBadge = Ui.iconBadge(this, R.drawable.ic_wifi)
+        val wlp = wifiBadge.layoutParams as LinearLayout.LayoutParams
+        wlp.marginEnd = Ui.dp(this, 12)
+        wifiBadge.layoutParams = wlp
+        serverRow.addView(wifiBadge)
+
         serverRow.addView(
-            Ui.label(this, "سرور گالری", 18f, Ui.cText, true),
+            Ui.label(this, "سرور گالری", 17f, Ui.cText, true),
             LinearLayout.LayoutParams(0, wrap, 1f)
         )
         statusPill = TextView(this)
         serverRow.addView(statusPill)
         serverCard.addView(serverRow)
 
-        startButton = Ui.button(this, "روشن کردن سرور", Ui.Kind.GREEN)
-        serverCard.addView(startButton)
+        qrGlowBox = LinearLayout(this)
+        qrGlowBox.orientation = LinearLayout.VERTICAL
+        qrGlowBox.gravity = Gravity.CENTER
+        qrGlowBox.setBackgroundResource(R.drawable.bg_qr_glow)
+        val gPad = Ui.dp(this, 20)
+        qrGlowBox.setPadding(gPad, gPad, gPad, gPad)
+        val glp = LinearLayout.LayoutParams(match, wrap)
+        glp.topMargin = Ui.dp(this, 14)
+        qrGlowBox.layoutParams = glp
+        qrGlowBox.visibility = View.GONE
+
+        val qrWhiteFrame = LinearLayout(this)
+        qrWhiteFrame.background = Ui.shape(this, Color.WHITE, 18)
+        val qPad = Ui.dp(this, 10)
+        qrWhiteFrame.setPadding(qPad, qPad, qPad, qPad)
+        qrWhiteFrame.elevation = Ui.dp(this, 6).toFloat()
 
         qr = ImageView(this)
-        val qlp = LinearLayout.LayoutParams(Ui.dp(this, 260), Ui.dp(this, 260))
-        qlp.gravity = Gravity.CENTER_HORIZONTAL
-        qlp.topMargin = Ui.dp(this, 16)
-        qr.layoutParams = qlp
-        qr.visibility = View.GONE
-        serverCard.addView(qr)
+        qr.layoutParams = LinearLayout.LayoutParams(Ui.dp(this, 220), Ui.dp(this, 220))
+        qrWhiteFrame.addView(qr)
+        qrGlowBox.addView(qrWhiteFrame)
+        serverCard.addView(qrGlowBox)
 
-        caption = Ui.label(this, "", 14f, Ui.cSub)
+        caption = Ui.label(this, "", 13.5f, Ui.cSub)
         caption.gravity = Gravity.CENTER
         caption.setTextIsSelectable(true)
-        caption.setPadding(0, Ui.dp(this, 8), 0, 0)
+        caption.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2))
         caption.visibility = View.GONE
         serverCard.addView(caption)
 
-        switchButton = Ui.button(this, "", Ui.Kind.OUTLINE)
+        startButton = Ui.button(this, "روشن کردن سرور", Ui.Kind.PRIMARY, R.drawable.ic_power)
+        serverCard.addView(startButton)
+
+        switchButton = Ui.button(this, "", Ui.Kind.OUTLINE, R.drawable.ic_qr)
         switchButton.visibility = View.GONE
         serverCard.addView(switchButton)
         root.addView(serverCard)
 
+        // ----- دو کارت آمار کنار هم (شبیه طرح) -----
+        val statsRow = LinearLayout(this)
+        statsRow.orientation = LinearLayout.HORIZONTAL
+        val srlp = LinearLayout.LayoutParams(match, wrap)
+        srlp.bottomMargin = Ui.dp(this, 14)
+        statsRow.layoutParams = srlp
+
+        fun statTile(iconRes: Int): Triple<LinearLayout, TextView, TextView> {
+            val box = LinearLayout(this)
+            box.orientation = LinearLayout.HORIZONTAL
+            box.gravity = Gravity.CENTER_VERTICAL
+            box.background = Ui.shape(this, Ui.cCard, 18, Ui.cStroke)
+            box.elevation = Ui.dp(this, 3).toFloat()
+            val p = Ui.dp(this, 14)
+            box.setPadding(p, p, p, p)
+
+            val icon = Ui.iconBadge(this, iconRes, Ui.cPrimarySoft, Ui.cAccentLight, 40, 12, 9)
+            (icon.layoutParams as LinearLayout.LayoutParams).marginEnd = Ui.dp(this, 10)
+            box.addView(icon)
+
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            val valTxt = Ui.label(this, "0", 20f, Ui.cText, true)
+            val subTxt = Ui.label(this, "", 12f, Ui.cSub)
+            col.addView(valTxt)
+            col.addView(subTxt)
+            box.addView(col, LinearLayout.LayoutParams(0, wrap, 1f))
+            return Triple(box, valTxt, subTxt)
+        }
+
+        val (photoTile, pVal, pSub) = statTile(R.drawable.ic_photos)
+        photoCountVal = pVal
+        photoInfo = pSub
+        val pLp = LinearLayout.LayoutParams(0, wrap, 1f)
+        pLp.marginEnd = Ui.dp(this, 6)
+        statsRow.addView(photoTile, pLp)
+
+        val (selTile, sVal, sSub) = statTile(R.drawable.ic_client)
+        selCountVal = sVal
+        selCountSub = sSub
+        val sLp = LinearLayout.LayoutParams(0, wrap, 1f)
+        sLp.marginStart = Ui.dp(this, 6)
+        statsRow.addView(selTile, sLp)
+
+        root.addView(statsRow)
+
         // ----- کارت آلبوم -----
         val albumCard = Ui.cardBox(this)
-        albumCard.addView(Ui.label(this, "آلبوم مشتری فعلی", 18f, Ui.cText, true))
-        photoInfo = Ui.label(this, "", 14f, Ui.cSub)
-        albumCard.addView(photoInfo)
-        val pickButton = Ui.button(this, "➕ افزودن عکس از گالری", Ui.Kind.PRIMARY)
+        albumCard.addView(
+            Ui.cardHeader(
+                this,
+                "آلبوم مشتری فعلی",
+                R.drawable.ic_photos,
+                "عکس‌های این جلسه را انتخاب یا پاک کن"
+            )
+        )
+        val pickButton = Ui.button(this, "افزودن عکس از گالری", Ui.Kind.PRIMARY, R.drawable.ic_add_photo)
         albumCard.addView(pickButton)
-        val newCustomerButton = Ui.button(this, "🆕 مشتری جدید (پاک کردن آلبوم قبلی)", Ui.Kind.DANGER)
+        val newCustomerButton = Ui.button(
+            this,
+            "مشتری جدید",
+            Ui.Kind.DANGER,
+            R.drawable.ic_trash
+        )
         albumCard.addView(newCustomerButton)
         root.addView(albumCard)
 
         // ----- کارت انتخاب مشتری -----
         val selCard = Ui.cardBox(this)
-        selCard.addView(Ui.label(this, "انتخاب مشتری", 18f, Ui.cText, true))
-        selInfo = Ui.label(this, "", 15f, Ui.cText)
-        selInfo.setPadding(0, Ui.dp(this, 4), 0, 0)
+        selCard.addView(Ui.cardHeader(this, "انتخاب مشتری", R.drawable.ic_client))
+        selInfo = Ui.label(this, "", 14.5f, Ui.cSub)
+        selInfo.setPadding(0, Ui.dp(this, 2), 0, 0)
         selCard.addView(selInfo)
 
         thumbRow = LinearLayout(this)
@@ -323,15 +410,15 @@ class MainActivity : Activity() {
         thumbScroll.isHorizontalScrollBarEnabled = false
         thumbScroll.addView(thumbRow)
         val tlp = LinearLayout.LayoutParams(match, wrap)
-        tlp.topMargin = Ui.dp(this, 8)
+        tlp.topMargin = Ui.dp(this, 10)
         thumbScroll.layoutParams = tlp
         selCard.addView(thumbScroll)
 
-        confirmButton = Ui.button(this, "✅ پرداخت تأیید شد، ارسال کن", Ui.Kind.GREEN)
+        confirmButton = Ui.button(this, "پرداخت تأیید شد، ارسال کن", Ui.Kind.GREEN, R.drawable.ic_check)
         confirmButton.visibility = View.GONE
         selCard.addView(confirmButton)
 
-        resetButton = Ui.button(this, "پاک کردن انتخاب و پرداخت", Ui.Kind.OUTLINE)
+        resetButton = Ui.button(this, "پاک کردن انتخاب و پرداخت", Ui.Kind.OUTLINE, R.drawable.ic_refresh)
         resetButton.visibility = View.GONE
         selCard.addView(resetButton)
         root.addView(selCard)
@@ -383,12 +470,13 @@ class MainActivity : Activity() {
                 .setTitle("مشتری جدید")
                 .setMessage(
                     "همهٔ عکس‌های این مشتری از برنامه پاک می‌شود و مشتری قبلی " +
-                            "دیگر به آلبوم دسترسی ندارد. (عکس‌های گالری گوشی دست‌نخورده می‌مانند.)\n\n" +
-                            "مطمئن شو مشتری قبلی عکس‌هایش را ذخیره کرده است."
+                        "دیگر به آلبوم دسترسی ندارد. (عکس‌های گالری گوشی دست‌نخورده می‌مانند.)\n\n" +
+                        "مطمئن شو مشتری قبلی عکس‌هایش را ذخیره کرده است."
                 )
                 .setPositiveButton("بله، مشتری جدید") { _, _ ->
                     val old = token()
                     AppSettings.startNewToken(this)
+                    GalleryService.clearPaymentNotification(this)
                     Thread { AlbumStore.deleteAlbum(applicationContext, old) }.start()
                     lastSelectionKey = "reset"
                     if (serverOn) {
@@ -409,6 +497,7 @@ class MainActivity : Activity() {
                 .setMessage("پول دریافت شده است؟ با تأیید، عکس‌های اصلی برای مشتری باز می‌شود.")
                 .setPositiveButton("بله، ارسال کن") { _, _ ->
                     AlbumStore.setPaid(this, token(), true)
+                    GalleryService.clearPaymentNotification(this)
                     refreshSelection()
                 }
                 .setNegativeButton("انصراف", null)
@@ -421,6 +510,7 @@ class MainActivity : Activity() {
                 .setMessage("انتخاب مشتری و وضعیت پرداخت پاک شود؟ (عکس‌های آلبوم می‌مانند)")
                 .setPositiveButton("بله، پاک کن") { _, _ ->
                     AlbumStore.resetSelection(this, token())
+                    GalleryService.clearPaymentNotification(this)
                     refreshSelection()
                 }
                 .setNegativeButton("انصراف", null)
@@ -428,7 +518,7 @@ class MainActivity : Activity() {
         }
 
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Ui.cBg)
+        scroll.setBackgroundResource(R.drawable.bg_app_backdrop)
         scroll.addView(root)
         setContentView(scroll)
 
