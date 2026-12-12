@@ -10,6 +10,10 @@ android {
             excludes += "/META-INF/io.netty.versions.properties"
         }
     }
+    // فایل صدای اعلان باید فشرده نشود تا سیستم بتواند مستقیم پخشش کند
+    androidResources {
+        noCompress += "wav"
+    }
     namespace = "com.example.photoshare"
     compileSdk {
         version = release(37)
@@ -19,8 +23,8 @@ android {
         applicationId = "com.example.photoshare.v2"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.11.0"
+        versionCode = 15
+        versionName = "0.11.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
