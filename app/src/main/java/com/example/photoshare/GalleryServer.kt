@@ -1,6 +1,7 @@
 package com.example.photoshare
 
 import android.content.Context
+import android.util.Log
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -21,20 +22,29 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 
 class GalleryServer(private val appContext: Context) {
 
     private var engine: ApplicationEngine? = null
 
-    private val endedPage = """
-        <html dir="rtl"><head><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1"></head>
-        <body style="font-family:sans-serif;text-align:center;padding:48px">
-        <h2>این جلسه پایان یافته است</h2>
-        <p>برای دیدن عکس‌ها از عکاس QR جدید بخواهید.</p>
-        </body></html>
-    """.trimIndent()
+    private fun endedPage(): String {
+        val english = L10n.isEnglish(appContext)
+        val dir = if (english) "ltr" else "rtl"
+        val lang = if (english) L10n.ENGLISH else L10n.PERSIAN
+        val title = L10n.t(appContext, R.string.ended_title)
+        val desc = L10n.t(appContext, R.string.ended_desc)
+        return """
+            <html lang="$lang" dir="$dir"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+            <body style="font-family:sans-serif;text-align:center;padding:48px">
+            <h2>$title</h2>
+            <p>$desc</p>
+            </body></html>
+        """.trimIndent()
+    }
 
     // فقط توکن مشتری فعلی معتبر است؛ بقیه (مشتری‌های قبلی یا حدسی) رد می‌شوند
     private fun validToken(token: String): Boolean =
@@ -49,11 +59,16 @@ class GalleryServer(private val appContext: Context) {
                     get("/a/{token}") {
                         val token = call.parameters["token"] ?: ""
                         if (!validToken(token)) {
-                            call.respondText(endedPage, ContentType.Text.Html, HttpStatusCode.NotFound)
+                            call.respondText(endedPage(), ContentType.Text.Html, HttpStatusCode.NotFound)
                             return@get
                         }
+                        val lang = if (L10n.isEnglish(appContext)) L10n.ENGLISH else L10n.PERSIAN
+                        val dir = if (lang == L10n.ENGLISH) "ltr" else "rtl"
                         val html = appContext.resources.openRawResource(R.raw.gallery)
                             .bufferedReader().readText()
+                            .replace("__PS_LANG__", lang)
+                            .replace("__PS_DIR__", dir)
+                            .replace("__PS_TITLE__", L10n.t(appContext, R.string.gallery_title))
                         call.respondText(html, ContentType.Text.Html)
                     }
 
@@ -139,6 +154,17 @@ class GalleryServer(private val appContext: Context) {
                                 for (i in 0 until arr.length()) ids.add(arr.getString(i))
                             }
                             AlbumStore.saveSelection(appContext, token, ids)
+                            val savedCount = AlbumStore.loadSelection(appContext, token).size
+                            // اعلان نباید هیچ‌وقت ثبت موفق انتخاب را خراب کند
+                            try {
+                                if (savedCount > 0) {
+                                    GalleryService.notifyCustomerPaying(appContext, savedCount)
+                                } else {
+                                    GalleryService.clearPaymentNotification(appContext)
+                                }
+                            } catch (e: Exception) {
+                                Log.e("PhotoShare", "payment notification failed", e)
+                            }
                             call.respond(HttpStatusCode.OK)
                         } catch (e: Exception) {
                             call.respond(HttpStatusCode.BadRequest)
@@ -172,6 +198,39 @@ class GalleryServer(private val appContext: Context) {
                         }
                         call.respondOutputStream(ContentType.Image.JPEG) {
                             file.inputStream().use { it.copyTo(this) }
+                        }
+                    }
+
+                    // دانلود همهٔ عکس‌های انتخاب‌شده در یک فایل ZIP
+                    get("/zip/{token}") {
+                        val token = call.parameters["token"] ?: ""
+                        if (!validToken(token)) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
+                        if (!AlbumStore.isPaid(appContext, token)) {
+                            call.respond(HttpStatusCode.Forbidden)
+                            return@get
+                        }
+                        val files = AlbumStore.loadSelection(appContext, token)
+                            .mapNotNull { AlbumStore.originalFile(appContext, token, it) }
+                        if (files.isEmpty()) {
+                            call.respond(HttpStatusCode.NotFound)
+                            return@get
+                        }
+                        call.response.header(
+                            HttpHeaders.ContentDisposition,
+                            "attachment; filename=\"photos.zip\""
+                        )
+                        call.respondOutputStream(ContentType.Application.Zip) {
+                            ZipOutputStream(this).use { zip ->
+                                zip.setLevel(0)
+                                files.forEachIndexed { i, f ->
+                                    zip.putNextEntry(ZipEntry("photo_${i + 1}.jpg"))
+                                    f.inputStream().use { it.copyTo(zip) }
+                                    zip.closeEntry()
+                                }
+                            }
                         }
                     }
 

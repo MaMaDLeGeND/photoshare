@@ -1,37 +1,39 @@
 package com.example.photoshare
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.CheckBox
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
 
 class SettingsActivity : Activity() {
 
-    private fun note(content: String): TextView {
-        val t = Ui.label(this, content, 13f, Ui.cSub)
-        t.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4))
-        return t
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L10n.wrap(newBase))
     }
 
-    private fun checkBox(content: String, checked: Boolean): CheckBox {
-        val c = CheckBox(this)
-        c.text = content
-        c.isChecked = checked
-        c.textSize = 15f
-        c.setTextColor(Ui.cText)
-        return c
+    private fun note(content: String): TextView {
+        val t = Ui.label(this, content, 13f, Ui.cSub)
+        t.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 6))
+        return t
     }
 
     private fun EditText.onChange(cb: () -> Unit) {
@@ -64,33 +66,113 @@ class SettingsActivity : Activity() {
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.layoutDirection =
+            if (L10n.isEnglish(this)) View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
         Ui.applyInsets(root, Ui.dp(this, 16))
 
-        val title = Ui.label(this, "⚙ تنظیمات", 24f, Ui.cText, true)
-        title.setPadding(0, 0, 0, Ui.dp(this, 12))
-        root.addView(title)
+        // ----- هدر تنظیمات -----
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        val hlp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        hlp.bottomMargin = Ui.dp(this, 16)
+        header.layoutParams = hlp
+
+        val backBtn = Ui.iconCircleButton(
+            this,
+            if (L10n.isEnglish(this)) R.drawable.ic_back_ltr else R.drawable.ic_back_rtl
+        )
+        (backBtn.layoutParams as LinearLayout.LayoutParams).marginEnd = Ui.dp(this, 12)
+        backBtn.setOnClickListener { finish() }
+        header.addView(backBtn)
+
+        header.addView(
+            Ui.label(this, getString(R.string.settings), 22f, Ui.cText, true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        header.addView(Ui.iconBadge(this, R.drawable.ic_settings))
+        root.addView(header)
+
+        // ----- زبان -----
+        val langCard = Ui.cardBox(this)
+        langCard.addView(Ui.cardHeader(this, getString(R.string.language), R.drawable.ic_settings))
+        langCard.addView(note(getString(R.string.language_note)))
+        val langSpinner = Spinner(this)
+        langSpinner.background = Ui.shape(this, Ui.cCardAlt, 14, Ui.cLine)
+        langSpinner.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6))
+        val langLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        langLp.topMargin = Ui.dp(this, 6)
+        langSpinner.layoutParams = langLp
+        val langOptions = listOf(
+            getString(R.string.lang_persian),
+            getString(R.string.lang_english)
+        )
+        val langAdapter = object : ArrayAdapter<String>(
+            this, android.R.layout.simple_spinner_item, langOptions
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Ui.cText)
+                v.textSize = 15f
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent) as TextView
+                v.setBackgroundColor(Ui.cCardAlt)
+                v.setTextColor(Ui.cText)
+                val p = Ui.dp(this@SettingsActivity, 14)
+                v.setPadding(p, p, p, p)
+                return v
+            }
+        }
+        langSpinner.adapter = langAdapter
+        langSpinner.setSelection(if (L10n.isEnglish(this)) 1 else 0, false)
+        langSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?, view: View?, position: Int, id: Long
+            ) {
+                val newLang = if (position == 1) L10n.ENGLISH else L10n.PERSIAN
+                if (newLang != AppSettings.language(this@SettingsActivity)) {
+                    AppSettings.saveLanguage(this@SettingsActivity, newLang)
+                    recreate()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        langCard.addView(langSpinner)
+        root.addView(langCard)
 
         // ----- هات‌اسپات -----
         val hotspotCard = Ui.cardBox(this)
-        hotspotCard.addView(Ui.label(this, "هات‌اسپات", 18f, Ui.cText, true))
+        hotspotCard.addView(Ui.cardHeader(this, getString(R.string.hotspot), R.drawable.ic_wifi))
         hotspotCard.addView(
-            note("نام و رمز را دقیقاً مثل تنظیمات هات‌اسپات گوشی وارد کن (حروف بزرگ و کوچک مهم است). QR وای‌فای از همین‌ها ساخته می‌شود.")
+            note(getString(R.string.hotspot_note))
         )
         val wifiName: EditText = Ui.field(
-            this, "نام هات‌اسپات", AppSettings.wifiName(this), InputType.TYPE_CLASS_TEXT
+            this, getString(R.string.hotspot_name), AppSettings.wifiName(this), InputType.TYPE_CLASS_TEXT
         )
         val wifiPassword: EditText = Ui.field(
-            this, "رمز هات‌اسپات (حداقل ۸ حرف)", AppSettings.wifiPassword(this),
+            this, getString(R.string.hotspot_password), AppSettings.wifiPassword(this),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         )
         hotspotCard.addView(wifiName)
         hotspotCard.addView(wifiPassword)
-        val openHotspot = Ui.button(this, "باز کردن تنظیمات گوشی (برای دیدن نام و رمز)", Ui.Kind.OUTLINE)
+        val openHotspot = Ui.button(
+            this,
+            getString(R.string.open_phone_settings),
+            Ui.Kind.OUTLINE,
+            R.drawable.ic_settings
+        )
         openHotspot.setOnClickListener {
             openSettings(
                 Settings.ACTION_WIRELESS_SETTINGS,
-                "باز نشد. از تنظیمات گوشی، بخش هات‌اسپات را پیدا کن."
+                getString(R.string.open_hotspot_failed)
             )
         }
         hotspotCard.addView(openHotspot)
@@ -98,17 +180,17 @@ class SettingsActivity : Activity() {
 
         // ----- پرداخت -----
         val payCard = Ui.cardBox(this)
-        payCard.addView(Ui.label(this, "پرداخت", 18f, Ui.cText, true))
+        payCard.addView(Ui.cardHeader(this, getString(R.string.payment), R.drawable.ic_card))
         payCard.addView(
-            note("این‌ها روی صفحهٔ مشتری نمایش داده می‌شود. اگر شماره کارت را خالی بگذاری، به مشتری گفته می‌شود روش پرداخت را از تو بپرسد.")
+            note(getString(R.string.payment_note))
         )
         val cardNumber: EditText = Ui.field(
-            this, "شماره کارت",
+            this, getString(R.string.card_number),
             AppSettings.cardNumber(this).filter { it.isDigit() },
             InputType.TYPE_CLASS_NUMBER
         )
         val cardOwner: EditText = Ui.field(
-            this, "نام صاحب کارت", AppSettings.cardOwner(this), InputType.TYPE_CLASS_TEXT
+            this, getString(R.string.card_owner), AppSettings.cardOwner(this), InputType.TYPE_CLASS_TEXT
         )
         payCard.addView(cardNumber)
         payCard.addView(cardOwner)
@@ -116,53 +198,75 @@ class SettingsActivity : Activity() {
 
         // ----- واترمارک -----
         val wmCard = Ui.cardBox(this)
-        wmCard.addView(Ui.label(this, "واترمارک روی عکس‌ها", 18f, Ui.cText, true))
+        wmCard.addView(Ui.cardHeader(this, getString(R.string.watermark_title), R.drawable.ic_watermark))
         wmCard.addView(
-            note("آی‌دی یا نام استودیوی خودت را بنویس (مثلاً @my_studio). به‌جای عبارت پیش‌فرض، روی تمام پیش‌نمایش‌های مشتری چاپ می‌شود. اگر خالی بگذاری، PHOTO PREVIEW نوشته می‌شود. بعد از ذخیره، پیش‌نمایش‌های آلبوم فعلی دوباره ساخته می‌شود.")
+            note(getString(R.string.watermark_note))
         )
         val watermark: EditText = Ui.field(
-            this, "مثلاً @my_studio", AppSettings.watermarkRaw(this), InputType.TYPE_CLASS_TEXT
+            this, getString(R.string.watermark_hint), AppSettings.watermarkRaw(this), InputType.TYPE_CLASS_TEXT
         )
-        watermark.filters = arrayOf(android.text.InputFilter.LengthFilter(30))
+        watermark.filters = arrayOf(InputFilter.LengthFilter(30))
         wmCard.addView(watermark)
 
-        wmCard.addView(Ui.label(this, "محل و ظاهر واترمارک", 15f, Ui.cText, true))
+        val wmSub = Ui.label(this, getString(R.string.watermark_style), 15f, Ui.cText, true)
+        wmSub.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 4))
+        wmCard.addView(wmSub)
         wmCard.addView(
-            note("با دستگیره‌ها محل، فاصله و شفافیت واترمارک را تنظیم کن؛ عکس نمونهٔ زیر فوراً عوض می‌شود. محل را طوری بگذار که روی صورت مشتری نیفتد.")
+            note(getString(R.string.watermark_style_note))
         )
-
-        fun slider(max: Int, progress: Int): android.widget.SeekBar {
-            val s = android.widget.SeekBar(this)
-            s.layoutDirection = View.LAYOUT_DIRECTION_LTR
-            s.max = max
-            s.progress = progress
-            return s
-        }
 
         // تعداد واترمارک
-        wmCard.addView(Ui.label(this, "تعداد واترمارک", 14f, Ui.cSub))
-        val countSpinner = android.widget.Spinner(this)
-        countSpinner.adapter = android.widget.ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item, (1..6).map { it.toString() }
+        wmCard.addView(Ui.label(this, getString(R.string.watermark_count), 13.5f, Ui.cSub))
+        val countOptions = (1..6).map { it.toString() }
+        val countSpinner = Spinner(this)
+        countSpinner.background = Ui.shape(this, Ui.cCardAlt, 14, Ui.cLine)
+        countSpinner.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6))
+        val slp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
+        slp.topMargin = Ui.dp(this, 6)
+        countSpinner.layoutParams = slp
+        val spinnerAdapter = object : ArrayAdapter<String>(
+            this, android.R.layout.simple_spinner_item, countOptions
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Ui.cText)
+                v.textSize = 15f
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent) as TextView
+                v.setBackgroundColor(Ui.cCardAlt)
+                v.setTextColor(Ui.cText)
+                val p = Ui.dp(this@SettingsActivity, 14)
+                v.setPadding(p, p, p, p)
+                return v
+            }
+        }
+        countSpinner.adapter = spinnerAdapter
         countSpinner.setSelection(AppSettings.watermarkCount(this) - 1)
         wmCard.addView(countSpinner)
 
         // محل، فاصله، شفافیت
-        val posLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
-        val posBar = slider(40, AppSettings.watermarkPos(this) + 20)
-        val spaceLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
-        val spaceBar = slider(20, AppSettings.watermarkSpacing(this))
-        val opacityLabel = Ui.label(this, "", 14f, Ui.cPrimary, true)
-        val opacityBar = slider(90, AppSettings.watermarkOpacity(this) - 10)
-        posLabel.setPadding(0, Ui.dp(this, 12), 0, 0)
-        spaceLabel.setPadding(0, Ui.dp(this, 12), 0, 0)
-        opacityLabel.setPadding(0, Ui.dp(this, 12), 0, 0)
+        val posLabel = Ui.label(this, "", 14f, Ui.cAccentLight, true)
+        val posBar = Ui.styledSeekBar(this, 40, AppSettings.watermarkPos(this) + 20)
+        val spaceLabel = Ui.label(this, "", 14f, Ui.cAccentLight, true)
+        val spaceBar = Ui.styledSeekBar(this, 20, AppSettings.watermarkSpacing(this))
+        val opacityLabel = Ui.label(this, "", 14f, Ui.cAccentLight, true)
+        val opacityBar = Ui.styledSeekBar(this, 90, AppSettings.watermarkOpacity(this) - 10)
+        posLabel.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+        spaceLabel.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
+        opacityLabel.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4))
 
-        val posPreview = android.widget.ImageView(this)
+        val posPreview = ImageView(this)
+        posPreview.background = Ui.shape(this, Ui.cCardAlt, 16, Ui.cStroke)
+        posPreview.clipToOutline = true
+        posPreview.scaleType = ImageView.ScaleType.CENTER_CROP
         val pvp = LinearLayout.LayoutParams(Ui.dp(this, 200), Ui.dp(this, 267))
-        pvp.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        pvp.topMargin = Ui.dp(this, 12)
+        pvp.gravity = Gravity.CENTER_HORIZONTAL
+        pvp.topMargin = Ui.dp(this, 14)
         posPreview.layoutParams = pvp
 
         wmCard.addView(posLabel)
@@ -184,30 +288,30 @@ class SettingsActivity : Activity() {
         fun refreshWm() {
             val s = currentStyle()
             val sign = if (s.pos > 0) "+" else ""
-            posLabel.text = "محل (بالا ← پایین): $sign${s.pos}"
-            spaceLabel.text = "فاصلهٔ واترمارک‌ها: ${s.spacing}"
-            opacityLabel.text = "شفافیت: ${s.opacity}٪"
+            posLabel.text = getString(R.string.watermark_pos_label, sign, s.pos)
+            spaceLabel.text = getString(R.string.watermark_spacing_label, s.spacing)
+            opacityLabel.text = getString(R.string.watermark_opacity_label, s.opacity)
             posPreview.setImageBitmap(Watermark.sample(s))
         }
 
-        val seekListener = object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+        val seekListener = object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 refreshWm()
             }
-            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
-            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
         }
         posBar.setOnSeekBarChangeListener(seekListener)
         spaceBar.setOnSeekBarChangeListener(seekListener)
         opacityBar.setOnSeekBarChangeListener(seekListener)
         countSpinner.onItemSelectedListener =
-            object : android.widget.AdapterView.OnItemSelectedListener {
+            object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(
-                    parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
+                    parent: AdapterView<*>?, view: View?, position: Int, id: Long
                 ) {
                     refreshWm()
                 }
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
         watermark.onChange { refreshWm() }
         refreshWm()
@@ -217,22 +321,22 @@ class SettingsActivity : Activity() {
 
         // ----- نمایش قیمت به مشتری -----
         val showCard = Ui.cardBox(this)
-        showCard.addView(Ui.label(this, "نمایش قیمت به مشتری", 18f, Ui.cText, true))
+        showCard.addView(Ui.cardHeader(this, getString(R.string.show_price_title), R.drawable.ic_tag))
         showCard.addView(
-            note("اگر تیک بزنی، هیچ قیمت یا تخفیفی روی صفحهٔ مشتری دیده نمی‌شود (نه عدد، نه پیام تخفیف) و سرور اصلاً قیمتی نمی‌فرستد. مبلغ فقط روی گوشی خودت نمایش داده می‌شود و خودت به مشتری می‌گویی.")
+            note(getString(R.string.show_price_note))
         )
-        val hidePrices = checkBox("قیمت را به مشتری نشان نده", AppSettings.hidePrices(this))
+        val hidePrices = Ui.styledSwitch(this, getString(R.string.hide_prices), AppSettings.hidePrices(this))
         showCard.addView(hidePrices)
         root.addView(showCard)
 
         // ----- قیمت هر عکس -----
         val priceCard = Ui.cardBox(this)
-        priceCard.addView(Ui.label(this, "قیمت هر عکس (تومان)", 18f, Ui.cText, true))
+        priceCard.addView(Ui.cardHeader(this, getString(R.string.price_per_photo), R.drawable.ic_tag))
         priceCard.addView(
-            note("هر عکسی که مشتری انتخاب کند، این مبلغ به جمع اضافه می‌شود. مثلاً با ۳۰۰٬۰۰۰: یک عکس ۳۰۰٬۰۰۰، دو عکس ۶۰۰٬۰۰۰، سه عکس ۹۰۰٬۰۰۰ و همین‌طور ادامه.")
+            note(getString(R.string.price_per_photo_note))
         )
         val perPhoto: EditText = Ui.field(
-            this, "مثلاً 300000",
+            this, getString(R.string.price_hint),
             if (pr.perPhoto > 0) pr.perPhoto.toString() else "",
             InputType.TYPE_CLASS_NUMBER
         )
@@ -241,23 +345,23 @@ class SettingsActivity : Activity() {
 
         // ----- تخفیف / عکس رایگان -----
         val bonusCard = Ui.cardBox(this)
-        bonusCard.addView(Ui.label(this, "تخفیف (عکس رایگان)", 18f, Ui.cText, true))
+        bonusCard.addView(Ui.cardHeader(this, getString(R.string.discount_title), R.drawable.ic_tag))
         bonusCard.addView(
-            note("به ازای هر N عکسی که مشتری انتخاب کند، M عکس رایگان می‌شود. مثلاً N=3 و M=1: از هر ۳ عکس، قیمت یکی حساب نمی‌شود. اگر می‌خواهی «۳ تا بخر، ۱ تا رایگان بگیر» باشد، N را ۴ بگذار.")
+            note(getString(R.string.discount_note))
         )
-        val bonusOn = checkBox("تخفیف فعال باشد", pr.bonusOn)
+        val bonusOn = Ui.styledSwitch(this, getString(R.string.discount_enabled), pr.bonusOn)
         val every: EditText = Ui.field(
-            this, "به ازای هر چند عکس؟ (مثلاً 3)", pr.every.toString(), InputType.TYPE_CLASS_NUMBER
+            this, getString(R.string.discount_every), pr.every.toString(), InputType.TYPE_CLASS_NUMBER
         )
         val free: EditText = Ui.field(
-            this, "چند عکس رایگان؟ (مثلاً 1)", pr.free.toString(), InputType.TYPE_CLASS_NUMBER
+            this, getString(R.string.discount_free), pr.free.toString(), InputType.TYPE_CLASS_NUMBER
         )
         every.isEnabled = pr.bonusOn
         free.isEnabled = pr.bonusOn
 
-        val preview = Ui.label(this, "", 14f, Ui.cText)
-        preview.background = Ui.shape(this, Ui.cBg, 10)
-        val pp = Ui.dp(this, 12)
+        val preview = Ui.label(this, "", 13.5f, Ui.cText)
+        preview.background = Ui.shape(this, Ui.cCardAlt, 14, Ui.cStroke)
+        val pp = Ui.dp(this, 14)
         preview.setPadding(pp, pp, pp, pp)
         val plp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -283,16 +387,16 @@ class SettingsActivity : Activity() {
         fun refreshPreview() {
             val p = currentPricing()
             if (p.bonusOn && !bonusValid(p)) {
-                preview.text = "⚠ تعداد عکس رایگان باید کمتر از تعداد گروه باشد (و گروه حداقل ۲)."
+                preview.text = getString(R.string.discount_invalid)
                 return
             }
             val samples = if (p.bonusOn) listOf(1, p.every, p.every * 2) else listOf(1, 2, 3)
             val lines = samples.joinToString("\n") { n ->
                 val f = AppSettings.calcFree(p, n)
-                val extra = if (f > 0) " (شامل $f عکس رایگان)" else ""
-                "$n عکس$extra  ←  ${money(AppSettings.calcPrice(p, n))} تومان"
+                val extra = if (f > 0) getString(R.string.includes_free, f) else ""
+                getString(R.string.example_line, n, extra, money(AppSettings.calcPrice(p, n)))
             }
-            preview.text = "مثال:\n$lines"
+            preview.text = getString(R.string.example_header, lines)
         }
 
         perPhoto.onChange { refreshPreview() }
@@ -307,23 +411,28 @@ class SettingsActivity : Activity() {
 
         // ----- پایداری -----
         val stableCard = Ui.cardBox(this)
-        stableCard.addView(Ui.label(this, "پایداری سرور", 18f, Ui.cText, true))
+        stableCard.addView(Ui.cardHeader(this, getString(R.string.server_stability), R.drawable.ic_shield))
         stableCard.addView(
-            note("بعضی گوشی‌ها برای صرفه‌جویی باتری برنامه را می‌بندند. برنامه را از محدودیت باتری خارج کن (گزینهٔ «بدون محدودیت» یا «Unrestricted»).")
+            note(getString(R.string.stability_note))
         )
-        val batteryButton = Ui.button(this, "باز کردن تنظیمات باتری", Ui.Kind.OUTLINE)
+        val batteryButton = Ui.button(
+            this,
+            getString(R.string.open_battery_settings),
+            Ui.Kind.OUTLINE,
+            R.drawable.ic_shield
+        )
         batteryButton.setOnClickListener {
             openSettings(
                 Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
-                "باز نشد. از تنظیمات گوشی، بخش باتری را پیدا کن."
+                getString(R.string.open_battery_failed)
             )
         }
         stableCard.addView(batteryButton)
         root.addView(stableCard)
 
         // ----- دکمه‌ها -----
-        val saveButton = Ui.button(this, "ذخیره", Ui.Kind.GREEN)
-        val cancelButton = Ui.button(this, "بازگشت بدون ذخیره", Ui.Kind.OUTLINE)
+        val saveButton = Ui.button(this, getString(R.string.save), Ui.Kind.GREEN, R.drawable.ic_check)
+        val cancelButton = Ui.button(this, getString(R.string.back_without_save), Ui.Kind.OUTLINE)
 
         saveButton.setOnClickListener {
             val pass = wifiPassword.text.toString()
@@ -332,17 +441,17 @@ class SettingsActivity : Activity() {
             val p = currentPricing()
 
             if (pass.isNotEmpty() && pass.length < 8) {
-                Toast.makeText(this, "رمز هات‌اسپات باید حداقل ۸ حرف باشد.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.err_password_short), Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             if (digits.isNotEmpty() && digits.length !in 12..19) {
-                Toast.makeText(this, "شماره کارت درست نیست (معمولاً ۱۶ رقم).", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.err_card_invalid), Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             if (!hidePrices.isChecked && p.perPhoto <= 0L) {
                 Toast.makeText(
                     this,
-                    "قیمت هر عکس را وارد کن، یا تیک «قیمت را به مشتری نشان نده» را بزن.",
+                    getString(R.string.err_price_required),
                     Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
@@ -350,7 +459,7 @@ class SettingsActivity : Activity() {
             if (p.bonusOn && !bonusValid(p)) {
                 Toast.makeText(
                     this,
-                    "عدد تخفیف درست نیست: تعداد رایگان باید کمتر از تعداد گروه باشد.",
+                    getString(R.string.err_discount_invalid),
                     Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
@@ -371,10 +480,10 @@ class SettingsActivity : Activity() {
             val newSpacing = spaceBar.progress
             val newOpacity = opacityBar.progress + 10
             val changed = newWatermark != AppSettings.watermarkRaw(this) ||
-                    newPos != AppSettings.watermarkPos(this) ||
-                    newCount != AppSettings.watermarkCount(this) ||
-                    newSpacing != AppSettings.watermarkSpacing(this) ||
-                    newOpacity != AppSettings.watermarkOpacity(this)
+                newPos != AppSettings.watermarkPos(this) ||
+                newCount != AppSettings.watermarkCount(this) ||
+                newSpacing != AppSettings.watermarkSpacing(this) ||
+                newOpacity != AppSettings.watermarkOpacity(this)
             AppSettings.saveWatermark(this, newWatermark)
             AppSettings.saveWatermarkPos(this, newPos)
             AppSettings.saveWatermarkStyle(this, newCount, newSpacing, newOpacity)
@@ -384,7 +493,7 @@ class SettingsActivity : Activity() {
                     AlbumStore.regeneratePreviews(app, AppSettings.currentToken(app))
                 }.start()
             }
-            Toast.makeText(this, "ذخیره شد ✓", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
             finish()
         }
         cancelButton.setOnClickListener { finish() }
@@ -393,7 +502,7 @@ class SettingsActivity : Activity() {
         root.addView(cancelButton)
 
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Ui.cBg)
+        scroll.setBackgroundResource(R.drawable.bg_app_backdrop)
         scroll.addView(root)
         setContentView(scroll)
     }
