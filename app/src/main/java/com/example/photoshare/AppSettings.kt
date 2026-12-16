@@ -12,6 +12,21 @@ object AppSettings {
     private fun prefs(context: Context) =
         context.getSharedPreferences("photoshare", Context.MODE_PRIVATE)
 
+    // ---------- زبان برنامه ----------
+
+    // "fa" (پیش‌فرض) یا "en"
+    fun language(context: Context): String =
+        if (prefs(context).getString("language", L10n.PERSIAN) == L10n.ENGLISH) {
+            L10n.ENGLISH
+        } else {
+            L10n.PERSIAN
+        }
+
+    fun saveLanguage(context: Context, lang: String) {
+        val value = if (lang == L10n.ENGLISH) L10n.ENGLISH else L10n.PERSIAN
+        prefs(context).edit().putString("language", value).apply()
+    }
+
     // ---------- توکن مشتری ----------
 
     private fun randomToken(): String {

@@ -23,6 +23,10 @@ import java.util.Locale
 
 class GalleryService : Service() {
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(L10n.wrap(base))
+    }
+
     companion object {
         const val ACTION_START = "com.example.photoshare.START"
         const val ACTION_STOP = "com.example.photoshare.STOP"
@@ -49,31 +53,31 @@ class GalleryService : Service() {
             // کانال نسخهٔ قبل (که صدای اختصاصی نداشت) حذف می‌شود
             nm.deleteNotificationChannel(LEGACY_PAYMENT_CHANNEL_ID)
 
-            if (nm.getNotificationChannel(PAYMENT_CHANNEL_ID) == null) {
-                // فرم «type/name» پایدارتر از شناسهٔ عددی است و بعد از آپدیت خراب نمی‌شود
-                val soundUri = Uri.parse(
-                    "android.resource://${context.packageName}/raw/payment_chime"
-                )
-                val attrs = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
+            // همیشه دوباره ساخته می‌شود تا نام و توضیح با زبان فعلی هماهنگ بماند
+            // (اندروید برای کانال موجود فقط نام/توضیح را به‌روز می‌کند.)
+            // فرم «type/name» پایدارتر از شناسهٔ عددی است و بعد از آپدیت خراب نمی‌شود
+            val soundUri = Uri.parse(
+                "android.resource://${context.packageName}/raw/payment_chime"
+            )
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
 
-                val ch = NotificationChannel(
-                    PAYMENT_CHANNEL_ID,
-                    "اطلاع‌رسانی پرداخت مشتری",
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = "اعلان با صدای جیرینگ هنگام ثبت انتخاب و ورود مشتری به مرحلهٔ پرداخت"
-                    setSound(soundUri, attrs)
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 120, 80, 120)
-                    enableLights(true)
-                    lightColor = Ui.cAccentLight
-                    setShowBadge(true)
-                }
-                nm.createNotificationChannel(ch)
+            val ch = NotificationChannel(
+                PAYMENT_CHANNEL_ID,
+                L10n.t(context, R.string.notif_channel_payment),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = L10n.t(context, R.string.notif_channel_payment_desc)
+                setSound(soundUri, attrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 120, 80, 120)
+                enableLights(true)
+                lightColor = Ui.cAccentLight
+                setShowBadge(true)
             }
+            nm.createNotificationChannel(ch)
         }
 
         // اگر به هر دلیلی صدای کانال پخش نشود (سایلنت، DND، کم بودن صدای اعلان،
@@ -139,10 +143,10 @@ class GalleryService : Service() {
             val body = if (pr.perPhoto > 0L) {
                 val total = String.format(Locale.US, "%,d", AppSettings.priceFor(context, photoCount))
                 val freeN = AppSettings.freeCount(context, photoCount)
-                val bonus = if (freeN > 0) " ($freeN رایگان)" else ""
-                "$photoCount عکس$bonus · مبلغ: $total تومان"
+                val bonus = if (freeN > 0) L10n.t(context, R.string.notif_free_suffix, freeN) else ""
+                L10n.t(context, R.string.notif_body_price, photoCount, bonus, total)
             } else {
-                "$photoCount عکس انتخاب شده و منتظر تأیید شماست"
+                L10n.t(context, R.string.notif_body_no_price, photoCount)
             }
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -156,7 +160,7 @@ class GalleryService : Service() {
             )
 
             val notification = Notification.Builder(context, PAYMENT_CHANNEL_ID)
-                .setContentTitle("مشتری در حال انجام پرداخت است")
+                .setContentTitle(L10n.t(context, R.string.notif_payment_title))
                 .setContentText(body)
                 .setSmallIcon(R.drawable.ic_card)
                 .setColor(Ui.cPrimary)
@@ -189,7 +193,11 @@ class GalleryService : Service() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "سرور گالری", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.gallery_server),
+                NotificationManager.IMPORTANCE_LOW
+            )
         )
         ensurePaymentChannel(this)
     }
@@ -244,13 +252,13 @@ class GalleryService : Service() {
         )
         val stopAction = Notification.Action.Builder(
             Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-            "خاموش کردن",
+            getString(R.string.notif_stop),
             stop
         ).build()
 
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("سرور گالری روشن است")
-            .setContentText("عکس‌ها برای مشتری در دسترس است")
+            .setContentTitle(getString(R.string.notif_server_running))
+            .setContentText(getString(R.string.notif_server_running_desc))
             .setSmallIcon(R.drawable.ic_camera_logo)
             .setContentIntent(open)
             .addAction(stopAction)

@@ -3,6 +3,7 @@ package com.example.photoshare
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -26,6 +27,14 @@ import java.io.File
 import java.util.Locale
 
 class MainActivity : Activity() {
+
+    // زبانی که رابط کاربری با آن ساخته شده؛ اگر در تنظیمات عوض شود، صفحه بازسازی می‌شود
+    private var uiLang = L10n.PERSIAN
+
+    override fun attachBaseContext(newBase: Context) {
+        uiLang = AppSettings.language(newBase)
+        super.attachBaseContext(L10n.wrap(newBase))
+    }
 
     private val pickPhotos = 1001
 
@@ -66,7 +75,7 @@ class MainActivity : Activity() {
     private fun refreshPhotoCount() {
         val n = AlbumStore.listIds(this, token()).size
         photoCountVal.text = n.toString()
-        photoInfo.text = "عکس در آلبوم"
+        photoInfo.text = getString(R.string.photo_in_album)
     }
 
     private fun refreshSetupHint() {
@@ -120,12 +129,12 @@ class MainActivity : Activity() {
 
     private fun updateServerUi() {
         if (serverOn) {
-            Ui.setPill(this, statusPill, "● روشن", Ui.cGreenSoft, Ui.cGreen, Color.parseColor("#245E3C"))
-            startButton.update("خاموش کردن سرور", Ui.Kind.DANGER, R.drawable.ic_power)
+            Ui.setPill(this, statusPill, getString(R.string.status_on), Ui.cGreenSoft, Ui.cGreen, Color.parseColor("#245E3C"))
+            startButton.update(getString(R.string.server_off), Ui.Kind.DANGER, R.drawable.ic_power)
             showCurrent()
         } else {
-            Ui.setPill(this, statusPill, "○ خاموش", Ui.cCardAlt, Ui.cSub, Ui.cStroke)
-            startButton.update("روشن کردن سرور", Ui.Kind.PRIMARY, R.drawable.ic_power)
+            Ui.setPill(this, statusPill, getString(R.string.status_off), Ui.cCardAlt, Ui.cSub, Ui.cStroke)
+            startButton.update(getString(R.string.server_on), Ui.Kind.PRIMARY, R.drawable.ic_power)
             albumUrl = null
             setQr(null)
             setCaption("")
@@ -139,7 +148,7 @@ class MainActivity : Activity() {
         if (url == null) {
             setQr(null)
             switchButton.visibility = View.GONE
-            setCaption(if (serverOn) "آدرس پیدا نشد. اول هات‌اسپات را روشن کن." else "")
+            setCaption(if (serverOn) getString(R.string.url_not_found) else "")
             return
         }
         val ssid = AppSettings.wifiName(this)
@@ -149,18 +158,18 @@ class MainActivity : Activity() {
 
         if (showingWifi) {
             setQr(makeQr(wifiQrText(ssid, AppSettings.wifiPassword(this))))
-            setCaption("مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود")
-            switchButton.update("مرحله ۲: نمایش QR آلبوم", Ui.Kind.OUTLINE, R.drawable.ic_qr)
+            setCaption(getString(R.string.step1_wifi_qr))
+            switchButton.update(getString(R.string.step2_show_album_qr), Ui.Kind.OUTLINE, R.drawable.ic_qr)
         } else {
             setQr(makeQr(url))
             setCaption(
                 if (hasWifi) {
-                    "مرحله ۲: اسکن برای دیدن آلبوم\n$url"
+                    getString(R.string.step2_scan_album, url)
                 } else {
-                    "اسکن برای دیدن آلبوم\n$url\n(برای اتصال خودکار به وای‌فای، از تنظیمات نام و رمز هات‌اسپات را وارد کن.)"
+                    getString(R.string.scan_album_no_wifi, url)
                 }
             )
-            switchButton.update("برگشت به QR وای‌فای", Ui.Kind.OUTLINE, R.drawable.ic_wifi)
+            switchButton.update(getString(R.string.back_to_wifi_qr), Ui.Kind.OUTLINE, R.drawable.ic_wifi)
         }
     }
 
@@ -181,9 +190,9 @@ class MainActivity : Activity() {
         thumbRow.removeAllViews()
         selCountVal.text = ids.size.toString()
         if (ids.isEmpty()) {
-            selCountSub.text = "انتخاب مشتری"
+            selCountSub.text = getString(R.string.customer_selection)
             selCountVal.setTextColor(Ui.cText)
-            selInfo.text = "هنوز مشتری انتخابی ثبت نکرده است."
+            selInfo.text = getString(R.string.no_selection_yet)
             confirmButton.visibility = View.GONE
             resetButton.visibility = View.GONE
             return
@@ -191,22 +200,23 @@ class MainActivity : Activity() {
 
         val n = ids.size
         selCountVal.setTextColor(if (paid) Ui.cGreen else Ui.cAccentLight)
-        selCountSub.text = if (paid) "تأیید و ارسال‌شده" else "در انتظار تأیید"
+        selCountSub.text = if (paid) getString(R.string.confirmed_sent) else getString(R.string.awaiting_confirm)
 
         val pr = AppSettings.pricing(this)
         val freeN = AppSettings.freeCount(this, n)
         val total = String.format(Locale.US, "%,d", AppSettings.priceFor(this, n))
         val priceLine = if (pr.perPhoto <= 0L) {
-            "مبلغ: تعیین نشده (قیمت را در تنظیمات وارد کن)"
+            getString(R.string.price_not_set)
         } else {
-            "مبلغ: $total تومان" + if (freeN > 0) " (شامل $freeN عکس رایگان 🎁)" else ""
+            getString(R.string.price_line, total) +
+                if (freeN > 0) getString(R.string.price_line_free_suffix, freeN) else ""
         }
         val hiddenNote =
-            if (AppSettings.hidePrices(this)) "\n(قیمت به مشتری نمایش داده نمی‌شود)" else ""
+            if (AppSettings.hidePrices(this)) getString(R.string.prices_hidden_note) else ""
         selInfo.text = if (paid) {
-            "✅ پرداخت تأیید شد و عکس‌ها برای مشتری باز شد.\n$n عکس\n$priceLine"
+            getString(R.string.paid_summary, n, priceLine)
         } else {
-            "مشتری $n عکس انتخاب کرده است.\n$priceLine$hiddenNote\nبعد از دریافت پول، تأیید کن."
+            getString(R.string.selection_summary, n, priceLine, hiddenNote)
         }
         confirmButton.visibility = if (paid) View.GONE else View.VISIBLE
         resetButton.visibility = View.VISIBLE
@@ -235,7 +245,8 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.layoutDirection =
+            if (L10n.isEnglish(this)) View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
         Ui.applyInsets(root, Ui.dp(this, 16))
 
         // ----- هدر ساده و خلوت -----
@@ -261,14 +272,14 @@ class MainActivity : Activity() {
         warnCard.addView(
             Ui.cardHeader(
                 this,
-                "تنظیمات اولیه کامل نیست",
+                getString(R.string.setup_incomplete_title),
                 R.drawable.ic_warning,
-                "قبل از شروع، نام و رمز هات‌اسپات و شماره کارت را وارد کن.",
+                getString(R.string.setup_incomplete_desc),
                 Color.parseColor("#423015"),
                 Ui.cWarnText
             )
         )
-        val warnButton = Ui.button(this, "رفتن به تنظیمات", Ui.Kind.OUTLINE, R.drawable.ic_settings)
+        val warnButton = Ui.button(this, getString(R.string.go_to_settings), Ui.Kind.OUTLINE, R.drawable.ic_settings)
         warnCard.addView(warnButton)
         root.addView(warnCard)
 
@@ -285,7 +296,7 @@ class MainActivity : Activity() {
         serverRow.addView(wifiBadge)
 
         serverRow.addView(
-            Ui.label(this, "سرور گالری", 17f, Ui.cText, true),
+            Ui.label(this, getString(R.string.gallery_server), 17f, Ui.cText, true),
             LinearLayout.LayoutParams(0, wrap, 1f)
         )
         statusPill = TextView(this)
@@ -322,7 +333,7 @@ class MainActivity : Activity() {
         caption.visibility = View.GONE
         serverCard.addView(caption)
 
-        startButton = Ui.button(this, "روشن کردن سرور", Ui.Kind.PRIMARY, R.drawable.ic_power)
+        startButton = Ui.button(this, getString(R.string.server_on), Ui.Kind.PRIMARY, R.drawable.ic_power)
         serverCard.addView(startButton)
 
         switchButton = Ui.button(this, "", Ui.Kind.OUTLINE, R.drawable.ic_qr)
@@ -381,16 +392,16 @@ class MainActivity : Activity() {
         albumCard.addView(
             Ui.cardHeader(
                 this,
-                "آلبوم مشتری فعلی",
+                getString(R.string.current_customer_album),
                 R.drawable.ic_photos,
-                "عکس‌های این جلسه را انتخاب یا پاک کن"
+                getString(R.string.current_album_desc)
             )
         )
-        val pickButton = Ui.button(this, "افزودن عکس از گالری", Ui.Kind.PRIMARY, R.drawable.ic_add_photo)
+        val pickButton = Ui.button(this, getString(R.string.add_photos_from_gallery), Ui.Kind.PRIMARY, R.drawable.ic_add_photo)
         albumCard.addView(pickButton)
         val newCustomerButton = Ui.button(
             this,
-            "مشتری جدید",
+            getString(R.string.new_customer),
             Ui.Kind.DANGER,
             R.drawable.ic_trash
         )
@@ -399,7 +410,7 @@ class MainActivity : Activity() {
 
         // ----- کارت انتخاب مشتری -----
         val selCard = Ui.cardBox(this)
-        selCard.addView(Ui.cardHeader(this, "انتخاب مشتری", R.drawable.ic_client))
+        selCard.addView(Ui.cardHeader(this, getString(R.string.customer_selection), R.drawable.ic_client))
         selInfo = Ui.label(this, "", 14.5f, Ui.cSub)
         selInfo.setPadding(0, Ui.dp(this, 2), 0, 0)
         selCard.addView(selInfo)
@@ -414,11 +425,11 @@ class MainActivity : Activity() {
         thumbScroll.layoutParams = tlp
         selCard.addView(thumbScroll)
 
-        confirmButton = Ui.button(this, "پرداخت تأیید شد، ارسال کن", Ui.Kind.GREEN, R.drawable.ic_check)
+        confirmButton = Ui.button(this, getString(R.string.confirm_payment_send), Ui.Kind.GREEN, R.drawable.ic_check)
         confirmButton.visibility = View.GONE
         selCard.addView(confirmButton)
 
-        resetButton = Ui.button(this, "پاک کردن انتخاب و پرداخت", Ui.Kind.OUTLINE, R.drawable.ic_refresh)
+        resetButton = Ui.button(this, getString(R.string.clear_selection_payment), Ui.Kind.OUTLINE, R.drawable.ic_refresh)
         resetButton.visibility = View.GONE
         selCard.addView(resetButton)
         root.addView(selCard)
@@ -467,13 +478,9 @@ class MainActivity : Activity() {
 
         newCustomerButton.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("مشتری جدید")
-                .setMessage(
-                    "همهٔ عکس‌های این مشتری از برنامه پاک می‌شود و مشتری قبلی " +
-                        "دیگر به آلبوم دسترسی ندارد. (عکس‌های گالری گوشی دست‌نخورده می‌مانند.)\n\n" +
-                        "مطمئن شو مشتری قبلی عکس‌هایش را ذخیره کرده است."
-                )
-                .setPositiveButton("بله، مشتری جدید") { _, _ ->
+                .setTitle(getString(R.string.new_customer))
+                .setMessage(getString(R.string.new_customer_msg))
+                .setPositiveButton(getString(R.string.yes_new_customer)) { _, _ ->
                     val old = token()
                     AppSettings.startNewToken(this)
                     GalleryService.clearPaymentNotification(this)
@@ -487,33 +494,33 @@ class MainActivity : Activity() {
                     refreshPhotoCount()
                     refreshSelection()
                 }
-                .setNegativeButton("انصراف", null)
+                .setNegativeButton(getString(R.string.cancel), null)
                 .show()
         }
 
         confirmButton.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("تأیید پرداخت")
-                .setMessage("پول دریافت شده است؟ با تأیید، عکس‌های اصلی برای مشتری باز می‌شود.")
-                .setPositiveButton("بله، ارسال کن") { _, _ ->
+                .setTitle(getString(R.string.confirm_payment_title))
+                .setMessage(getString(R.string.confirm_payment_msg))
+                .setPositiveButton(getString(R.string.yes_send)) { _, _ ->
                     AlbumStore.setPaid(this, token(), true)
                     GalleryService.clearPaymentNotification(this)
                     refreshSelection()
                 }
-                .setNegativeButton("انصراف", null)
+                .setNegativeButton(getString(R.string.cancel), null)
                 .show()
         }
 
         resetButton.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("پاک کردن")
-                .setMessage("انتخاب مشتری و وضعیت پرداخت پاک شود؟ (عکس‌های آلبوم می‌مانند)")
-                .setPositiveButton("بله، پاک کن") { _, _ ->
+                .setTitle(getString(R.string.clear_title))
+                .setMessage(getString(R.string.clear_msg))
+                .setPositiveButton(getString(R.string.yes_clear)) { _, _ ->
                     AlbumStore.resetSelection(this, token())
                     GalleryService.clearPaymentNotification(this)
                     refreshSelection()
                 }
-                .setNegativeButton("انصراف", null)
+                .setNegativeButton(getString(R.string.cancel), null)
                 .show()
         }
 
@@ -535,6 +542,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // زبان ممکن است در تنظیمات عوض شده باشد
+        if (uiLang != AppSettings.language(this)) {
+            recreate()
+            return
+        }
         refreshSetupHint()
         // وضعیت واقعی سرویس: ممکن است وقتی برنامه بسته بود روشن مانده باشد
         serverOn = GalleryService.running
@@ -563,7 +575,7 @@ class MainActivity : Activity() {
         }
 
         val t = token()
-        photoInfo.text = "در حال پردازش ${uris.size} عکس..."
+        photoInfo.text = getString(R.string.processing_photos, uris.size)
         Thread {
             uris.forEachIndexed { i, uri ->
                 try {

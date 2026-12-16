@@ -1,3 +1,116 @@
 <resources>
     <string name="app_name">PhotoShare</string>
+
+    <!-- زبان -->
+    <string name="language">زبان</string>
+    <string name="language_note">زبان برنامه و صفحهٔ مشتری را انتخاب کن.</string>
+    <string name="lang_persian">فارسی</string>
+    <string name="lang_english">English</string>
+
+    <!-- صفحهٔ اصلی -->
+    <string name="photo_in_album">عکس در آلبوم</string>
+    <string name="status_on">● روشن</string>
+    <string name="status_off">○ خاموش</string>
+    <string name="server_on">روشن کردن سرور</string>
+    <string name="server_off">خاموش کردن سرور</string>
+    <string name="url_not_found">آدرس پیدا نشد. اول هات‌اسپات را روشن کن.</string>
+    <string name="step1_wifi_qr">مرحله ۱: مشتری این QR را اسکن کند تا به وای‌فای وصل شود</string>
+    <string name="step2_show_album_qr">مرحله ۲: نمایش QR آلبوم</string>
+    <string name="step2_scan_album">مرحله ۲: اسکن برای دیدن آلبوم\n%1$s</string>
+    <string name="scan_album_no_wifi">اسکن برای دیدن آلبوم\n%1$s\n(برای اتصال خودکار به وای‌فای، از تنظیمات نام و رمز هات‌اسپات را وارد کن.)</string>
+    <string name="back_to_wifi_qr">برگشت به QR وای‌فای</string>
+    <string name="customer_selection">انتخاب مشتری</string>
+    <string name="no_selection_yet">هنوز مشتری انتخابی ثبت نکرده است.</string>
+    <string name="confirmed_sent">تأیید و ارسال‌شده</string>
+    <string name="awaiting_confirm">در انتظار تأیید</string>
+    <string name="price_not_set">مبلغ: تعیین نشده (قیمت را در تنظیمات وارد کن)</string>
+    <string name="price_line">مبلغ: %1$s تومان</string>
+    <string name="price_line_free_suffix"> (شامل %1$d عکس رایگان 🎁)</string>
+    <string name="prices_hidden_note">\n(قیمت به مشتری نمایش داده نمی‌شود)</string>
+    <string name="paid_summary">✅ پرداخت تأیید شد و عکس‌ها برای مشتری باز شد.\n%1$d عکس\n%2$s</string>
+    <string name="selection_summary">مشتری %1$d عکس انتخاب کرده است.\n%2$s%3$s\nبعد از دریافت پول، تأیید کن.</string>
+    <string name="setup_incomplete_title">تنظیمات اولیه کامل نیست</string>
+    <string name="setup_incomplete_desc">قبل از شروع، نام و رمز هات‌اسپات و شماره کارت را وارد کن.</string>
+    <string name="go_to_settings">رفتن به تنظیمات</string>
+    <string name="gallery_server">سرور گالری</string>
+    <string name="current_customer_album">آلبوم مشتری فعلی</string>
+    <string name="current_album_desc">عکس‌های این جلسه را انتخاب یا پاک کن</string>
+    <string name="add_photos_from_gallery">افزودن عکس از گالری</string>
+    <string name="new_customer">مشتری جدید</string>
+    <string name="confirm_payment_send">پرداخت تأیید شد، ارسال کن</string>
+    <string name="clear_selection_payment">پاک کردن انتخاب و پرداخت</string>
+    <string name="new_customer_msg">همهٔ عکس‌های این مشتری از برنامه پاک می‌شود و مشتری قبلی دیگر به آلبوم دسترسی ندارد. (عکس‌های گالری گوشی دست‌نخورده می‌مانند.)\n\nمطمئن شو مشتری قبلی عکس‌هایش را ذخیره کرده است.</string>
+    <string name="yes_new_customer">بله، مشتری جدید</string>
+    <string name="cancel">انصراف</string>
+    <string name="confirm_payment_title">تأیید پرداخت</string>
+    <string name="confirm_payment_msg">پول دریافت شده است؟ با تأیید، عکس‌های اصلی برای مشتری باز می‌شود.</string>
+    <string name="yes_send">بله، ارسال کن</string>
+    <string name="clear_title">پاک کردن</string>
+    <string name="clear_msg">انتخاب مشتری و وضعیت پرداخت پاک شود؟ (عکس‌های آلبوم می‌مانند)</string>
+    <string name="yes_clear">بله، پاک کن</string>
+    <string name="processing_photos">در حال پردازش %1$d عکس...</string>
+
+    <!-- تنظیمات -->
+    <string name="settings">تنظیمات</string>
+    <string name="hotspot">هات‌اسپات</string>
+    <string name="hotspot_note">نام و رمز را دقیقاً مثل تنظیمات هات‌اسپات گوشی وارد کن (حروف بزرگ و کوچک مهم است). QR وای‌فای از همین‌ها ساخته می‌شود.</string>
+    <string name="hotspot_name">نام هات‌اسپات</string>
+    <string name="hotspot_password">رمز هات‌اسپات (حداقل ۸ حرف)</string>
+    <string name="open_phone_settings">باز کردن تنظیمات گوشی (نام و رمز)</string>
+    <string name="open_hotspot_failed">باز نشد. از تنظیمات گوشی، بخش هات‌اسپات را پیدا کن.</string>
+    <string name="payment">پرداخت</string>
+    <string name="payment_note">این‌ها روی صفحهٔ مشتری نمایش داده می‌شود. اگر شماره کارت را خالی بگذاری، به مشتری گفته می‌شود روش پرداخت را از تو بپرسد.</string>
+    <string name="card_number">شماره کارت</string>
+    <string name="card_owner">نام صاحب کارت</string>
+    <string name="watermark_title">واترمارک روی عکس‌ها</string>
+    <string name="watermark_note">آی‌دی یا نام استودیوی خودت را بنویس (مثلاً @my_studio). اگر خالی بگذاری، PHOTO PREVIEW نوشته می‌شود. بعد از ذخیره، پیش‌نمایش‌های آلبوم فعلی دوباره ساخته می‌شود.</string>
+    <string name="watermark_hint">مثلاً @my_studio</string>
+    <string name="watermark_style">محل و ظاهر واترمارک</string>
+    <string name="watermark_style_note">با دستگیره‌ها محل، فاصله و شفافیت واترمارک را تنظیم کن؛ عکس نمونهٔ زیر فوراً عوض می‌شود.</string>
+    <string name="watermark_count">تعداد واترمارک</string>
+    <string name="watermark_pos_label">محل (بالا ← پایین): %1$s%2$d</string>
+    <string name="watermark_spacing_label">فاصلهٔ واترمارک‌ها: %1$d</string>
+    <string name="watermark_opacity_label">شفافیت: %1$d%%</string>
+    <string name="show_price_title">نمایش قیمت به مشتری</string>
+    <string name="show_price_note">اگر فعال کنی، هیچ قیمت یا تخفیفی روی صفحهٔ مشتری دیده نمی‌شود و سرور اصلاً قیمتی نمی‌فرستد. مبلغ فقط روی گوشی خودت نمایش داده می‌شود.</string>
+    <string name="hide_prices">قیمت را به مشتری نشان نده</string>
+    <string name="price_per_photo">قیمت هر عکس (تومان)</string>
+    <string name="price_per_photo_note">هر عکسی که مشتری انتخاب کند، این مبلغ به جمع اضافه می‌شود. مثلاً با ۳۰۰٬۰۰۰: یک عکس ۳۰۰٬۰۰۰، دو عکس ۶۰۰٬۰۰۰ و همین‌طور ادامه.</string>
+    <string name="price_hint">مثلاً 300000</string>
+    <string name="discount_title">تخفیف (عکس رایگان)</string>
+    <string name="discount_note">به ازای هر N عکسی که مشتری انتخاب کند، M عکس رایگان می‌شود. مثلاً N=3 و M=1: از هر ۳ عکس، قیمت یکی حساب نمی‌شود.</string>
+    <string name="discount_enabled">تخفیف فعال باشد</string>
+    <string name="discount_every">به ازای هر چند عکس؟ (مثلاً 3)</string>
+    <string name="discount_free">چند عکس رایگان؟ (مثلاً 1)</string>
+    <string name="discount_invalid">⚠ تعداد عکس رایگان باید کمتر از تعداد گروه باشد (و گروه حداقل ۲).</string>
+    <string name="includes_free"> (شامل %1$d عکس رایگان)</string>
+    <string name="example_line">%1$d عکس%2$s ← %3$s تومان</string>
+    <string name="example_header">مثال:\n%1$s</string>
+    <string name="server_stability">پایداری سرور</string>
+    <string name="stability_note">بعضی گوشی‌ها برای صرفه‌جویی باتری برنامه را می‌بندند. برنامه را از محدودیت باتری خارج کن (گزینهٔ «بدون محدودیت» یا «Unrestricted»).</string>
+    <string name="open_battery_settings">باز کردن تنظیمات باتری</string>
+    <string name="open_battery_failed">باز نشد. از تنظیمات گوشی، بخش باتری را پیدا کن.</string>
+    <string name="save">ذخیره</string>
+    <string name="back_without_save">بازگشت بدون ذخیره</string>
+    <string name="err_password_short">رمز هات‌اسپات باید حداقل ۸ حرف باشد.</string>
+    <string name="err_card_invalid">شماره کارت درست نیست (معمولاً ۱۶ رقم).</string>
+    <string name="err_price_required">قیمت هر عکس را وارد کن، یا گزینهٔ «قیمت را به مشتری نشان نده» را فعال کن.</string>
+    <string name="err_discount_invalid">عدد تخفیف درست نیست: تعداد رایگان باید کمتر از تعداد گروه باشد.</string>
+    <string name="saved">ذخیره شد ✓</string>
+
+    <!-- اعلان‌ها -->
+    <string name="notif_channel_payment">اطلاع‌رسانی پرداخت مشتری</string>
+    <string name="notif_channel_payment_desc">اعلان با صدای جیرینگ هنگام ثبت انتخاب و ورود مشتری به مرحلهٔ پرداخت</string>
+    <string name="notif_free_suffix"> (%1$d رایگان)</string>
+    <string name="notif_body_price">%1$d عکس%2$s · مبلغ: %3$s تومان</string>
+    <string name="notif_body_no_price">%1$d عکس انتخاب شده و منتظر تأیید شماست</string>
+    <string name="notif_payment_title">مشتری در حال انجام پرداخت است</string>
+    <string name="notif_stop">خاموش کردن</string>
+    <string name="notif_server_running">سرور گالری روشن است</string>
+    <string name="notif_server_running_desc">عکس‌ها برای مشتری در دسترس است</string>
+
+    <!-- صفحهٔ مشتری -->
+    <string name="gallery_title">آلبوم شما</string>
+    <string name="ended_title">این جلسه پایان یافته است</string>
+    <string name="ended_desc">برای دیدن عکس‌ها از عکاس QR جدید بخواهید.</string>
 </resources>

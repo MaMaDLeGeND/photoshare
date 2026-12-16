@@ -30,14 +30,21 @@ class GalleryServer(private val appContext: Context) {
 
     private var engine: ApplicationEngine? = null
 
-    private val endedPage = """
-        <html dir="rtl"><head><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1"></head>
-        <body style="font-family:sans-serif;text-align:center;padding:48px">
-        <h2>این جلسه پایان یافته است</h2>
-        <p>برای دیدن عکس‌ها از عکاس QR جدید بخواهید.</p>
-        </body></html>
-    """.trimIndent()
+    private fun endedPage(): String {
+        val english = L10n.isEnglish(appContext)
+        val dir = if (english) "ltr" else "rtl"
+        val lang = if (english) L10n.ENGLISH else L10n.PERSIAN
+        val title = L10n.t(appContext, R.string.ended_title)
+        val desc = L10n.t(appContext, R.string.ended_desc)
+        return """
+            <html lang="$lang" dir="$dir"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+            <body style="font-family:sans-serif;text-align:center;padding:48px">
+            <h2>$title</h2>
+            <p>$desc</p>
+            </body></html>
+        """.trimIndent()
+    }
 
     // فقط توکن مشتری فعلی معتبر است؛ بقیه (مشتری‌های قبلی یا حدسی) رد می‌شوند
     private fun validToken(token: String): Boolean =
@@ -52,11 +59,16 @@ class GalleryServer(private val appContext: Context) {
                     get("/a/{token}") {
                         val token = call.parameters["token"] ?: ""
                         if (!validToken(token)) {
-                            call.respondText(endedPage, ContentType.Text.Html, HttpStatusCode.NotFound)
+                            call.respondText(endedPage(), ContentType.Text.Html, HttpStatusCode.NotFound)
                             return@get
                         }
+                        val lang = if (L10n.isEnglish(appContext)) L10n.ENGLISH else L10n.PERSIAN
+                        val dir = if (lang == L10n.ENGLISH) "ltr" else "rtl"
                         val html = appContext.resources.openRawResource(R.raw.gallery)
                             .bufferedReader().readText()
+                            .replace("__PS_LANG__", lang)
+                            .replace("__PS_DIR__", dir)
+                            .replace("__PS_TITLE__", L10n.t(appContext, R.string.gallery_title))
                         call.respondText(html, ContentType.Text.Html)
                     }
 

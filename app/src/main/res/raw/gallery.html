@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="__PS_LANG__" dir="__PS_DIR__">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>آلبوم شما</title>
+    <title>__PS_TITLE__</title>
+    <script>window.PS_LANG = "__PS_LANG__";</script>
     <style>
         body{font-family:system-ui,Tahoma;margin:0;background:#111;color:#fff;padding-bottom:300px}
         .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:6px}
@@ -50,8 +51,8 @@
                       user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
         .nav{position:absolute;top:50%;transform:translateY(-50%);background:#0007;color:#fff;
              border-radius:50%;width:44px;height:44px;padding:0;font-size:22px}
-        .nav.next{left:8px}
-        .nav.prev{right:8px}
+        .nav.next{inset-inline-end:8px}
+        .nav.prev{inset-inline-start:8px}
         .lb-bottom{padding:12px 16px;background:#1c1c1e;display:flex;gap:12px;align-items:center}
         #lbSel{background:#444;color:#fff;flex:1}
         #lbSel.on{background:#2ecc71;color:#000}
@@ -75,44 +76,40 @@
 <!-- جلسه پایان یافته -->
 <div id="ended" class="hidden">
     <div class="dl-head">
-        <h2>این جلسه پایان یافته است</h2>
-        <p>برای دیدن عکس‌ها، از عکاس QR جدید بخواهید.</p>
+        <h2 data-i18n="endedTitle">این جلسه پایان یافته است</h2>
+        <p data-i18n="endedDesc">برای دیدن عکس‌ها، از عکاس QR جدید بخواهید.</p>
     </div>
 </div>
 
 <!-- حالت تحویل -->
 <div id="delivery" class="hidden">
     <div class="dl-head">
-        <h2>✅ پرداخت تأیید شد</h2>
-        <p>عکس‌های شما آماده است.</p>
-        <a class="zip" id="dlAll" href="#">⬇ دانلود همهٔ عکس‌ها (ZIP)</a>
-        <p class="tip">
-            آیفون: روی عکس انگشت نگه دارید و «Add to Photos / افزودن به عکس‌ها» را بزنید.<br>
-            اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید یا همه را یکجا به‌صورت ZIP دانلود کنید.<br>
-            عکس‌ها را همین حالا ذخیره کنید؛ بعد از پایان جلسه این صفحه بسته می‌شود.
-        </p>
+        <h2 data-i18n="deliveryTitle">✅ پرداخت تأیید شد</h2>
+        <p data-i18n="deliveryDesc">عکس‌های شما آماده است.</p>
+        <a class="zip" id="dlAll" href="#" data-i18n="downloadAll">⬇ دانلود همهٔ عکس‌ها (ZIP)</a>
+        <p class="tip" data-i18n-html="deliveryTip"></p>
     </div>
     <div id="dlList"></div>
 </div>
 
 <div class="bar">
     <div class="row">
-        <span>تعداد انتخاب: <b id="count">۰</b></span>
-        <span id="priceBox">مبلغ: <b id="price">۰</b> تومان</span>
+        <span><span data-i18n="selectedCount"></span>: <b id="count">0</b></span>
+        <span id="priceBox"><span data-i18n="price"></span>: <b id="price">0</b> <span data-i18n="currency"></span></span>
     </div>
     <div id="bonusLine" class="bonus hidden"></div>
-    <button class="primary" id="submit">ثبت انتخاب و پرداخت</button>
+    <button class="primary" id="submit" data-i18n="submit"></button>
 
     <div id="pay" class="hidden">
         <div class="row"><span id="owner"></span></div>
         <div class="row">
             <span class="card" id="card"></span>
-            <button id="copy">کپی</button>
+            <button id="copy" data-i18n="copy"></button>
         </div>
         <div id="msg"></div>
         <div class="row">
-            <span>⏳ منتظر تأیید عکاس...</span>
-            <button id="edit">ویرایش انتخاب</button>
+            <span data-i18n="waiting"></span>
+            <button id="edit" data-i18n="edit"></button>
         </div>
     </div>
 </div>
@@ -120,8 +117,8 @@
 <!-- پیش‌نمایش سریع بعد از تیک -->
 <div id="flashBox" class="hidden">
     <img id="flashImg" alt="">
-    <div id="flashBadge">✓ انتخاب شد</div>
-    <div id="flashHint">برای دیدن بزرگ‌تر روی عکس بزنید</div>
+    <div id="flashBadge" data-i18n="flashSelected"></div>
+    <div id="flashHint" data-i18n="flashHint"></div>
 </div>
 
 <!-- نمای بزرگ -->
@@ -140,13 +137,106 @@
 </div>
 
 <script>
+    /* ---------- زبان ---------- */
+    const I18N = {
+      fa: {
+        title: 'آلبوم شما',
+        endedTitle: 'این جلسه پایان یافته است',
+        endedDesc: 'برای دیدن عکس‌ها، از عکاس QR جدید بخواهید.',
+        deliveryTitle: '✅ پرداخت تأیید شد',
+        deliveryDesc: 'عکس‌های شما آماده است.',
+        downloadAll: '⬇ دانلود همهٔ عکس‌ها (ZIP)',
+        deliveryTip: 'آیفون: روی عکس انگشت نگه دارید و «Add to Photos / افزودن به عکس‌ها» را بزنید.<br>اندروید: دکمهٔ «دانلود» زیر هر عکس را بزنید یا همه را یکجا به‌صورت ZIP دانلود کنید.<br>عکس‌ها را همین حالا ذخیره کنید؛ بعد از پایان جلسه این صفحه بسته می‌شود.',
+        selectedCount: 'تعداد انتخاب',
+        price: 'مبلغ',
+        currency: 'تومان',
+        submit: 'ثبت انتخاب و پرداخت',
+        submitOnly: 'ثبت انتخاب',
+        copy: 'کپی',
+        copied: 'کپی شد ✓',
+        waiting: '⏳ منتظر تأیید عکاس...',
+        edit: 'ویرایش انتخاب',
+        flashSelected: '✓ انتخاب شد',
+        flashHint: 'برای دیدن بزرگ‌تر روی عکس بزنید',
+        lbSelect: 'انتخاب این عکس',
+        lbSelected: '✓ انتخاب شد (برای حذف لمس کنید)',
+        photosUnit: 'عکس',
+        payAskPhotographer: 'روش پرداخت را از عکاس بپرسید.',
+        payWithPrice: 'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.',
+        payNoPrice: 'مبلغ را از عکاس بپرسید، به کارت زیر واریز کنید و به او نشان دهید.',
+        ownerPrefix: 'به نام: ',
+        downloadPhoto: '⬇ دانلود عکس ',
+        bonusPerEvery: '🎁 به ازای هر {every} عکس، {free} عکس رایگان!',
+        bonusEarned: '🎁 {free} عکس رایگان برای شما لحاظ شد. ',
+        bonusNext: 'با انتخاب {next} عکس دیگر، {free} عکس رایگان {more}می‌گیرید.',
+        more: 'بیشتر ',
+        alertSelectOne: 'حداقل یک عکس انتخاب کنید',
+        alertSubmitFailed: 'ثبت انتخاب انجام نشد. صفحه را دوباره باز کنید.',
+        alertCardNumber: 'شماره کارت: '
+      },
+      en: {
+        title: 'Your album',
+        endedTitle: 'This session has ended',
+        endedDesc: 'Ask the photographer for a new QR to view the photos.',
+        deliveryTitle: '✅ Payment confirmed',
+        deliveryDesc: 'Your photos are ready.',
+        downloadAll: '⬇ Download all photos (ZIP)',
+        deliveryTip: 'iPhone: press and hold a photo, then tap "Add to Photos".<br>Android: tap the "Download" button under each photo, or download them all as a ZIP.<br>Save your photos now; this page closes after the session ends.',
+        selectedCount: 'Selected',
+        price: 'Price',
+        currency: 'Toman',
+        submit: 'Submit selection & pay',
+        submitOnly: 'Submit selection',
+        copy: 'Copy',
+        copied: 'Copied ✓',
+        waiting: '⏳ Waiting for approval from the photographer...',
+        edit: 'Edit selection',
+        flashSelected: '✓ Selected',
+        flashHint: 'Tap the photo to view it larger',
+        lbSelect: 'Select this photo',
+        lbSelected: '✓ Selected (tap to remove)',
+        photosUnit: 'photos',
+        payAskPhotographer: 'Ask the photographer for the payment method.',
+        payWithPrice: 'Transfer the amount to the card below and show the photographer.',
+        payNoPrice: 'Ask the photographer for the amount, transfer it to the card below, and show them.',
+        ownerPrefix: 'To: ',
+        downloadPhoto: '⬇ Download photo ',
+        bonusPerEvery: '🎁 For every {every} photos, {free} free!',
+        bonusEarned: '🎁 {free} free photos applied for you. ',
+        bonusNext: 'Select {next} more photos to get {free} free photos{more}.',
+        more: ' more',
+        alertSelectOne: 'Select at least one photo',
+        alertSubmitFailed: 'Could not submit the selection. Reload the page.',
+        alertCardNumber: 'Card number: '
+      }
+    };
+
+    const LANG = (window.PS_LANG === 'en') ? 'en' : 'fa';
+    const T = I18N[LANG];
+    const RTL = LANG !== 'en';
+
+    function applyStaticText(){
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (T[key] !== undefined) el.textContent = T[key];
+      });
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        const key = el.dataset.i18nHtml;
+        if (T[key] !== undefined) el.innerHTML = T[key];
+      });
+      document.title = T.title;
+    }
+
+    const fmt = n => {
+      try { return Number(n).toLocaleString(RTL ? 'fa-IR' : 'en-US'); }
+      catch(e){ return String(n); }
+    };
+
     const token = location.pathname.split('/').pop();
     let album, selected = new Set();
     let locked = false;
     let pollTimer = null;
     let showPrices = false;
-
-    const fa = n => Number(n).toLocaleString('fa-IR');
 
     /* ---------- محافظت ساده (فقط تا قبل از تحویل) ---------- */
     // این‌ها فقط جلوی ذخیرهٔ ساده را می‌گیرند؛ اسکرین‌شات را نمی‌شود با مرورگر بست.
@@ -178,11 +268,16 @@
     function bonusText(n){
       if(!showPrices || !bonusActive()) return '';
       const p = album.pricing;
-      if(n === 0) return `🎁 به ازای هر ${fa(p.every)} عکس، ${fa(p.free)} عکس رایگان!`;
+      if(n === 0){
+        return T.bonusPerEvery.replace('{every}', fmt(p.every)).replace('{free}', fmt(p.free));
+      }
       const f = freeFor(n);
       const toNext = p.every - (n % p.every);
-      let t = f > 0 ? `🎁 ${fa(f)} عکس رایگان برای شما لحاظ شد. ` : '';
-      t += `با انتخاب ${fa(toNext)} عکس دیگر، ${fa(p.free)} عکس رایگان ${f > 0 ? 'بیشتر ' : ''}می‌گیرید.`;
+      let t = f > 0 ? T.bonusEarned.replace('{free}', fmt(f)) : '';
+      t += T.bonusNext
+        .replace('{next}', fmt(toNext))
+        .replace('{free}', fmt(p.free))
+        .replace('{more}', f > 0 ? T.more : '');
       return t;
     }
 
@@ -193,9 +288,9 @@
 
     function render(){
       const n = selected.size;
-      document.getElementById('count').textContent = fa(n);
+      document.getElementById('count').textContent = fmt(n);
       if(showPrices){
-        document.getElementById('price').textContent = fa(priceFor(n));
+        document.getElementById('price').textContent = fmt(priceFor(n));
       }
       const bl = document.getElementById('bonusLine');
       const bt = bonusText(n);
@@ -245,12 +340,12 @@
       const on = selected.has(p.id);
       const n = selected.size;
       const b = document.getElementById('lbSel');
-      b.textContent = on ? '✓ انتخاب شد (برای حذف لمس کنید)' : 'انتخاب این عکس';
+      b.textContent = on ? T.lbSelected : T.lbSelect;
       b.classList.toggle('on', on);
       b.disabled = locked;
       document.getElementById('lbInfo').textContent = showPrices
-        ? fa(n) + ' عکس · ' + fa(priceFor(n)) + ' تومان'
-        : fa(n) + ' عکس';
+        ? fmt(n) + ' ' + T.photosUnit + ' · ' + fmt(priceFor(n)) + ' ' + T.currency
+        : fmt(n) + ' ' + T.photosUnit;
     }
 
     function showImg(){
@@ -258,7 +353,7 @@
       lbImg.src = p.url;
       resetT();
       document.getElementById('lbCount').textContent =
-        fa(idx + 1) + ' / ' + fa(album.photos.length);
+        fmt(idx + 1) + ' / ' + fmt(album.photos.length);
       updateLbSel();
     }
 
@@ -285,8 +380,8 @@
     document.getElementById('lbSel').onclick = ()=>toggle(album.photos[idx].id);
     document.addEventListener('keydown', e=>{
       if(lb.classList.contains('hidden')) return;
-      if(e.key === 'ArrowLeft') go(1);
-      if(e.key === 'ArrowRight') go(-1);
+      if(e.key === 'ArrowLeft') go(RTL ? 1 : -1);
+      if(e.key === 'ArrowRight') go(RTL ? -1 : 1);
       if(e.key === 'Escape') closeLB();
     });
 
@@ -324,7 +419,8 @@
       const dx = t.clientX - t0.x;
       const dy = t.clientY - t0.y;
       if(scale === 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5){
-        go(dx > 0 ? 1 : -1);
+        const forward = RTL ? dx > 0 : dx < 0;
+        go(forward ? 1 : -1);
       } else if(!t0.moved){
         const now = Date.now();
         if(now - lastTap < 300){
@@ -375,11 +471,11 @@
       document.getElementById('owner').parentElement.classList.toggle('hidden', !album.cardOwner);
       let msg;
       if(!hasCard){
-        msg = 'روش پرداخت را از عکاس بپرسید.';
+        msg = T.payAskPhotographer;
       } else if(showPrices){
-        msg = 'مبلغ را به کارت زیر واریز کنید و به عکاس نشان دهید.';
+        msg = T.payWithPrice;
       } else {
-        msg = 'مبلغ را از عکاس بپرسید، به کارت زیر واریز کنید و به او نشان دهید.';
+        msg = T.payNoPrice;
       }
       document.getElementById('msg').textContent = msg;
       startPolling();
@@ -409,7 +505,7 @@
         d.className = 'dl-item';
         d.innerHTML =
           `<img src="/original/${token}/${id}" loading="lazy">` +
-          `<a href="/original/${token}/${id}?dl=1" download>⬇ دانلود عکس ${fa(i + 1)}</a>`;
+          `<a href="/original/${token}/${id}?dl=1" download>${T.downloadPhoto}${fmt(i + 1)}</a>`;
         list.appendChild(d);
       });
       document.getElementById('delivery').classList.remove('hidden');
@@ -428,7 +524,7 @@
       showPrices = !!album.pricing;
       if(!showPrices){
         document.getElementById('priceBox').classList.add('hidden');
-        document.getElementById('submit').textContent = 'ثبت انتخاب';
+        document.getElementById('submit').textContent = T.submitOnly;
       }
 
       if(album.paid && selected.size){
@@ -453,21 +549,21 @@
         grid.appendChild(d);
       });
       document.getElementById('card').textContent = album.cardNumber;
-      document.getElementById('owner').textContent = 'به نام: ' + album.cardOwner;
+      document.getElementById('owner').textContent = T.ownerPrefix + album.cardOwner;
       render();
 
       if(selected.size) showPay();
     }
 
     document.getElementById('submit').onclick = async ()=>{
-      if(!selected.size) return alert('حداقل یک عکس انتخاب کنید');
+      if(!selected.size) return alert(T.alertSelectOne);
       const r = await fetch(`/api/album/${token}/select`,{
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({photoIds:[...selected]})
       });
       if(r.status === 404){ showEnded(); return; }
       if(!r.ok){
-        alert('ثبت انتخاب انجام نشد. صفحه را دوباره باز کنید.');
+        alert(T.alertSubmitFailed);
         location.reload();
         return;
       }
@@ -482,10 +578,16 @@
       const ta = document.createElement('textarea');
       ta.value = num; ta.style.position='fixed'; ta.style.opacity='0';
       document.body.appendChild(ta); ta.focus(); ta.select();
-      try{ document.execCommand('copy'); document.getElementById('copy').textContent='کپی شد ✓'; }
-      catch(e){ alert('شماره کارت: '+num); }
+      try{ document.execCommand('copy'); document.getElementById('copy').textContent = T.copied; }
+      catch(e){ alert(T.alertCardNumber + num); }
       document.body.removeChild(ta);
     };
+
+    applyStaticText();
+
+    // جهت فلش‌های نمای بزرگ با زبان هماهنگ می‌شود
+    document.getElementById('lbNext').textContent = RTL ? '❮' : '❯';
+    document.getElementById('lbPrev').textContent = RTL ? '❯' : '❮';
 
     load();
 </script>
