@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PhotoShare-2"
+rootProject.name = "PhotoShare"
 include(":app")

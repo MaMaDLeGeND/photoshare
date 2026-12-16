@@ -17,5 +17,7 @@ local.properties
 *.jks
 *.keystore
 *.apk
+# keep the published APK so it can be downloaded directly from the repo
+!dist/PhotoShare-v0.12.1.apk
 *.aab
 /app/release/
