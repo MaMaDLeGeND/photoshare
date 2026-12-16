@@ -17,7 +17,7 @@ A customer joins your Wi-Fi hotspot, scans a QR code, picks the photos they want
 | **In this branch** | [`dist/PhotoShare-v0.12.1.apk`](dist/PhotoShare-v0.12.1.apk) |
 | **Requirements** | Android 8.0+ (API 26) |
 
-> The repository is currently **private**, so the download links above require access to the repository. Make the repository public to share the APK with everyone.
+> Public download — no account needed. Android may ask you to allow installing apps from your browser.
 
 ## Features
 
