@@ -5,7 +5,7 @@ import android.content.res.Configuration
 import androidx.annotation.StringRes
 import java.util.Locale
 
-// انتخاب زبان برنامه در یک جا: فارسی (پیش‌فرض) یا انگلیسی
+// انتخاب زبان برنامه در یک جا: انگلیسی (پیش‌فرض) یا فارسی
 object L10n {
 
     const val PERSIAN = "fa"

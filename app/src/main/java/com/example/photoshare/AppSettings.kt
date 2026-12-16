@@ -14,12 +14,12 @@ object AppSettings {
 
     // ---------- زبان برنامه ----------
 
-    // "fa" (پیش‌فرض) یا "en"
+    // "en" (پیش‌فرض) یا "fa"
     fun language(context: Context): String =
-        if (prefs(context).getString("language", L10n.PERSIAN) == L10n.ENGLISH) {
-            L10n.ENGLISH
-        } else {
+        if (prefs(context).getString("language", L10n.ENGLISH) == L10n.PERSIAN) {
             L10n.PERSIAN
+        } else {
+            L10n.ENGLISH
         }
 
     fun saveLanguage(context: Context, lang: String) {

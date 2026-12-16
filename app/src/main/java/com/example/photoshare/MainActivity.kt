@@ -29,7 +29,7 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     // زبانی که رابط کاربری با آن ساخته شده؛ اگر در تنظیمات عوض شود، صفحه بازسازی می‌شود
-    private var uiLang = L10n.PERSIAN
+    private var uiLang = L10n.ENGLISH
 
     override fun attachBaseContext(newBase: Context) {
         uiLang = AppSettings.language(newBase)
